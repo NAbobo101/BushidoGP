@@ -15,6 +15,8 @@
 #include "Core/BushidoLog.h"
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
+#include "GameFramework/WorldSettings.h"
+#include "HAL/IConsoleManager.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Fighters/BushidoFighterData.h"
@@ -27,6 +29,19 @@
 #include "InputModifiers.h"
 #include "Retargeter/IKRetargeter.h"
 #include "TimerManager.h"
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+	// Demonstracao/captura: o lutador do jogador repete um golpe sozinho (indice do EBushidoStrikeType; -1 desliga).
+	// Ex.: bushido.Demo.Strike 2 (chute no corpo). Usado para tirar print e conferir animacao sem controle na mao.
+	TAutoConsoleVariable<int32> CVarDemoStrike(TEXT("bushido.Demo.Strike"), -1,
+		TEXT("Golpe repetido pelo lutador do jogador (0 Jab, 1 Cross, 2 BodyKick, 3 LegKick, 4 Knee, 5 SoccerKick, 6 Stomp, 7 Upkick; -1 desliga)."));
+	TAutoConsoleVariable<float> CVarDemoInterval(TEXT("bushido.Demo.Interval"), 2.f, TEXT("Segundos entre os golpes de demonstracao."));
+	TAutoConsoleVariable<int32> CVarDemoKnockdown(TEXT("bushido.Demo.Knockdown"), 0, TEXT("1 = derruba o oponente do jogador sempre que ele estiver em pe (para ver a queda e o jogo de chao)."));
+	TAutoConsoleVariable<float> CVarDemoTimeDilation(TEXT("bushido.Demo.TimeDilation"), 1.f, TEXT("Camera lenta do mundo durante a demonstracao (1 = normal)."));
+}
+#endif
 
 ABushidoFighter::ABushidoFighter()
 {
@@ -210,6 +225,7 @@ void ABushidoFighter::InitializeAbilitySystem()
 		.AddUObject(this, &ABushidoFighter::OnStaminaChanged);
 	AbilitySystem->GetGameplayAttributeValueChangeDelegate(UBushidoVitalsAttributeSet::GetHealthAttribute())
 		.AddUObject(this, &ABushidoFighter::OnHealthChanged);
+	AbilitySystem->AbilityEndedCallbacks.AddUObject(this, &ABushidoFighter::OnAbilityEnded);
 
 	if (HasAuthority())
 	{
@@ -288,10 +304,30 @@ void ABushidoFighter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+#if !UE_BUILD_SHIPPING
+	if (CVarDemoKnockdown.GetValueOnGameThread() > 0 && IsPlayerControlled())
+	{
+		if (ABushidoFighter* Opp = Opponent.Get(); Opp && !Opp->IsDowned() && !Opp->IsKnockedOut())
+		{
+			Opp->EnterDowned();
+		}
+	}
+	if (const int32 Demo = CVarDemoStrike.GetValueOnGameThread(); Demo >= 0 && Demo <= static_cast<int32>(EBushidoStrikeType::Upkick) && IsPlayerControlled())
+	{
+		UWorld* World = GetWorld();
+		World->GetWorldSettings()->SetTimeDilation(FMath::Clamp(CVarDemoTimeDilation.GetValueOnGameThread(), 0.05f, 1.f));
+		if (World->GetTimeSeconds() - LastDemoStrikeTime >= CVarDemoInterval.GetValueOnGameThread() && !IsStriking())
+		{
+			LastDemoStrikeTime = World->GetTimeSeconds();
+			TryStrike(static_cast<EBushidoStrikeType>(Demo));
+		}
+	}
+#endif
+
 	// Encarar o oponente o tempo todo (por frame para a rotacao ser suave). Caido, nao gira.
 	if (const ABushidoFighter* Opp = Opponent.Get(); Opp && !IsDowned())
 	{
-		FVector ToOpponent = Opp->GetActorLocation() - GetActorLocation();
+		FVector ToOpponent = Opp->GetBodyLocation() - GetActorLocation();
 		ToOpponent.Z = 0.f;
 		if (!ToOpponent.IsNearlyZero())
 		{
@@ -393,9 +429,14 @@ void ABushidoFighter::EnterDowned()
 	SetLooseTag(BushidoTags::State_Standing, false);
 	SetLooseTag(BushidoTags::State_Ground_Downed, true);
 	AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHealthAttribute(), Vitals->GetMaxHealth() * Data->DownedHealthFraction);
+	// Movimento continua ligado: a queda usa root motion para a capsula acompanhar o corpo.
+	// O input de andar ja e ignorado enquanto caido (Input_Move).
 	GetCharacterMovement()->StopMovementImmediately();
-	GetCharacterMovement()->DisableMovement();
+	// Caido nao barra o outro lutador: quem esta em pe pode chegar por cima para o pisao/tiro de meta.
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 	PlayReaction(Data->KnockdownMontage);
+	PlayRumble(1.f, 0.6f);
+	InputBuffer.Clear();
 
 	if (UWorld* World = GetWorld())
 	{
@@ -416,6 +457,7 @@ void ABushidoFighter::GetUp()
 	const float Recovered = FMath::Max(Vitals->GetHealth(), Vitals->GetMaxHealth() * Data->GetUpHealthFraction);
 	AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHealthAttribute(), Recovered);
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	StopAnimMontage();
 	PlayReaction(Data->GetUpMontage);
 	UE_LOG(LogBushido, Log, TEXT("%s: levantou (consciencia %.0f)"), *GetName(), Recovered);
@@ -442,6 +484,39 @@ FVector ABushidoFighter::GetStrikePoint(const FBushidoStrikeSpec& Spec) const
 		return MeshComp->GetSocketLocation(Spec.HitBone);
 	}
 	return GetActorLocation() + GetActorForwardVector() * Spec.Reach + FVector(0.f, 0.f, Spec.FallbackHeight);
+}
+
+FVector ABushidoFighter::GetBodyLocation() const
+{
+	const USkeletalMeshComponent* MeshComp = GetMesh();
+	if (IsDowned() && MeshComp && MeshComp->GetSkeletalMeshAsset() && MeshComp->DoesSocketExist(TEXT("pelvis")))
+	{
+		return MeshComp->GetSocketLocation(TEXT("pelvis"));
+	}
+	return GetActorLocation();
+}
+
+float ABushidoFighter::GetHurtGap(const FVector& Point, float Radius) const
+{
+	const USkeletalMeshComponent* MeshComp = GetMesh();
+	if (IsDowned() && MeshComp && MeshComp->GetSkeletalMeshAsset())
+	{
+		const UBushidoFighterData* Data = GetDataOrDefault();
+		float Best = TNumericLimits<float>::Max();
+		for (const FName& Bone : Data->DownedHurtBones)
+		{
+			if (MeshComp->DoesSocketExist(Bone))
+			{
+				Best = FMath::Min(Best, FVector::Dist(Point, MeshComp->GetSocketLocation(Bone)) - Radius - Data->DownedHurtRadius);
+			}
+		}
+		if (Best < TNumericLimits<float>::Max())
+		{
+			return Best;
+		}
+	}
+	const UCapsuleComponent* Capsule = GetCapsuleComponent();
+	return FBushidoCombatRules::SphereCapsuleGap(Point, Radius, GetActorLocation(), Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
 }
 
 FBushidoHitOutcome ABushidoFighter::ReceiveHit(ABushidoFighter* Attacker, const FBushidoStrikeSpec& Spec)
@@ -483,6 +558,14 @@ FBushidoHitOutcome ABushidoFighter::ReceiveHit(ABushidoFighter* Attacker, const 
 	{
 		PlayReaction(GetDataOrDefault()->HitReactMontage);
 	}
+
+	// Quem apanha sente mais que quem acerta.
+	const float Rumble = FBushidoInputRules::HitRumbleIntensity(Outcome.Damage + Outcome.DefenderStaminaDrain, Outcome.bBlocked);
+	PlayRumble(Rumble, 0.18f);
+	if (Attacker)
+	{
+		Attacker->PlayRumble(Rumble * 0.5f, 0.1f);
+	}
 	return Outcome;
 }
 
@@ -515,52 +598,15 @@ void ABushidoFighter::BuildDefaultInputIfNeeded()
 	{
 		return;
 	}
-
-	MoveAction = NewObject<UInputAction>(this, TEXT("IA_Move_Runtime"));
-	MoveAction->ValueType = EInputActionValueType::Axis2D;
-	GuardHighAction = NewObject<UInputAction>(this, TEXT("IA_GuardHigh_Runtime"));
-	GuardLowAction = NewObject<UInputAction>(this, TEXT("IA_GuardLow_Runtime"));
-	InputMapping = NewObject<UInputMappingContext>(this, TEXT("IMC_Fighter_Runtime"));
-
-	auto Swizzle = [this]() { UInputModifierSwizzleAxis* M = NewObject<UInputModifierSwizzleAxis>(InputMapping); M->Order = EInputAxisSwizzle::YXZ; return M; };
-	auto Negate = [this]() { return NewObject<UInputModifierNegate>(InputMapping); };
-
-	InputMapping->MapKey(MoveAction, EKeys::W).Modifiers.Add(Swizzle());
+	const FBushidoDefaultInput Default = FBushidoDefaultInput::Build(this, StickDeadZone);
+	InputMapping = Default.Mapping;
+	MoveAction = Default.Move;
+	GuardHighAction = Default.GuardHigh;
+	GuardLowAction = Default.GuardLow;
+	StrikeActions.Reset();
+	for (const TPair<EBushidoStrikeType, UInputAction*>& Pair : Default.Strikes)
 	{
-		FEnhancedActionKeyMapping& S = InputMapping->MapKey(MoveAction, EKeys::S);
-		S.Modifiers.Add(Swizzle());
-		S.Modifiers.Add(Negate());
-	}
-	InputMapping->MapKey(MoveAction, EKeys::A).Modifiers.Add(Negate());
-	InputMapping->MapKey(MoveAction, EKeys::D);
-	InputMapping->MapKey(MoveAction, EKeys::Gamepad_Left2D);
-
-	InputMapping->MapKey(GuardHighAction, EKeys::LeftShift);
-	InputMapping->MapKey(GuardHighAction, EKeys::Gamepad_LeftShoulder);
-	InputMapping->MapKey(GuardLowAction, EKeys::LeftControl);
-	InputMapping->MapKey(GuardLowAction, EKeys::Gamepad_LeftTrigger);
-
-	// Golpes. A tecla F e o botao A fazem o golpe de chao: tiro de meta em pe, pedalada quando caido.
-	struct FKeyBind { EBushidoStrikeType Type; FKey Keyboard; FKey Pad; FKey Extra; };
-	const FKeyBind Binds[] = {
-		{ EBushidoStrikeType::Jab,        EKeys::J, EKeys::Gamepad_FaceButton_Left,  EKeys::LeftMouseButton },
-		{ EBushidoStrikeType::Cross,      EKeys::K, EKeys::Gamepad_FaceButton_Top,   EKeys::RightMouseButton },
-		{ EBushidoStrikeType::BodyKick,   EKeys::L, EKeys::Gamepad_FaceButton_Right, EKeys::Invalid },
-		{ EBushidoStrikeType::LegKick,    EKeys::Q, EKeys::Gamepad_RightShoulder,    EKeys::Invalid },
-		{ EBushidoStrikeType::Knee,       EKeys::E, EKeys::Gamepad_RightTrigger,     EKeys::Invalid },
-		{ EBushidoStrikeType::SoccerKick, EKeys::F, EKeys::Gamepad_FaceButton_Bottom, EKeys::Invalid },
-		{ EBushidoStrikeType::Stomp,      EKeys::V, EKeys::Gamepad_RightThumbstick,  EKeys::Invalid },
-	};
-	for (const FKeyBind& Bind : Binds)
-	{
-		UInputAction* Action = NewObject<UInputAction>(this, *FString::Printf(TEXT("IA_Strike_%s_Runtime"), *UEnum::GetValueAsString(Bind.Type).RightChop(20)));
-		StrikeActions.Add(Bind.Type, Action);
-		InputMapping->MapKey(Action, Bind.Keyboard);
-		InputMapping->MapKey(Action, Bind.Pad);
-		if (Bind.Extra.IsValid())
-		{
-			InputMapping->MapKey(Action, Bind.Extra);
-		}
+		StrikeActions.Add(Pair.Key, Pair.Value);
 	}
 }
 
@@ -613,9 +659,76 @@ void ABushidoFighter::Input_GuardLowCompleted() { SetGuardTag(BushidoTags::State
 
 void ABushidoFighter::Input_Strike(EBushidoStrikeType Type)
 {
-	if (Type == EBushidoStrikeType::SoccerKick && IsDowned())
+	HandleStrikeInput(Type);
+}
+
+bool ABushidoFighter::IsStriking() const
+{
+	if (!AbilitySystem)
 	{
-		Type = EBushidoStrikeType::Upkick;
+		return false;
 	}
-	TryStrike(Type);
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		if (Spec.IsActive())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ABushidoFighter::HandleStrikeInput(EBushidoStrikeType Type)
+{
+	if (!AbilitySystem || IsKnockedOut())
+	{
+		return false;
+	}
+	const ABushidoFighter* Opp = Opponent.Get();
+	const EBushidoStrikeType Resolved = FBushidoInputRules::ResolveContextualStrike(Type, IsDowned(), Opp && Opp->IsDowned());
+
+	if (IsStriking())
+	{
+		// Ocupado: guarda o botao original (o contexto e resolvido de novo quando sair).
+		InputBuffer.Push(Type, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
+		return false;
+	}
+	InputBuffer.Clear();
+	// Sem cair para o golpe do botao: chute em pe contra oponente caido nao acerta e so gastaria stamina.
+	return TryStrike(Resolved);
+}
+
+void ABushidoFighter::OnAbilityEnded(UGameplayAbility* /*Ability*/)
+{
+	if (InputBuffer.HasPending())
+	{
+		// Fora do EndAbility: ativar outra ability dentro do callback de fim e reentrante.
+		GetWorldTimerManager().SetTimerForNextTick(this, &ABushidoFighter::FlushInputBuffer);
+	}
+}
+
+void ABushidoFighter::FlushInputBuffer()
+{
+	if (IsStriking() || !GetWorld())
+	{
+		return;
+	}
+	EBushidoStrikeType Type;
+	if (InputBuffer.Consume(GetWorld()->GetTimeSeconds(), GetDataOrDefault()->InputBufferWindow, Type))
+	{
+		UE_LOG(LogBushido, Verbose, TEXT("%s: golpe do buffer %s"), *GetName(), *UEnum::GetValueAsString(Type));
+		HandleStrikeInput(Type);
+	}
+}
+
+void ABushidoFighter::PlayRumble(float Intensity, float Duration) const
+{
+	if (!bForceFeedback || Intensity <= 0.f)
+	{
+		return;
+	}
+	if (APlayerController* PC = Cast<APlayerController>(GetController()); PC && PC->IsLocalController())
+	{
+		PC->PlayDynamicForceFeedback(Intensity, Duration, true, true, true, true);
+	}
 }

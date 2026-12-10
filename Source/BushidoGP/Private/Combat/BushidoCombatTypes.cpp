@@ -19,11 +19,16 @@ FBushidoHitOutcome FBushidoCombatRules::ResolveHit(const FBushidoStrikeSpec& Str
 	return Out;
 }
 
-bool FBushidoCombatRules::SphereTouchesCapsule(const FVector& Point, float Radius, const FVector& CapsuleCenter, float CapsuleRadius, float CapsuleHalfHeight)
+float FBushidoCombatRules::SphereCapsuleGap(const FVector& Point, float Radius, const FVector& CapsuleCenter, float CapsuleRadius, float CapsuleHalfHeight)
 {
 	const float SegmentHalf = FMath::Max(CapsuleHalfHeight - CapsuleRadius, 0.f);
 	const FVector A = CapsuleCenter - FVector(0.f, 0.f, SegmentHalf);
 	const FVector B = CapsuleCenter + FVector(0.f, 0.f, SegmentHalf);
 	const FVector Closest = FMath::ClosestPointOnSegment(Point, A, B);
-	return FVector::DistSquared(Point, Closest) <= FMath::Square(Radius + CapsuleRadius);
+	return FVector::Dist(Point, Closest) - Radius - CapsuleRadius;
+}
+
+bool FBushidoCombatRules::SphereTouchesCapsule(const FVector& Point, float Radius, const FVector& CapsuleCenter, float CapsuleRadius, float CapsuleHalfHeight)
+{
+	return SphereCapsuleGap(Point, Radius, CapsuleCenter, CapsuleRadius, CapsuleHalfHeight) <= 0.f;
 }

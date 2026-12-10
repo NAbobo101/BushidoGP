@@ -84,7 +84,7 @@ bool UBushidoGA_Strike::CanActivateAbility(const FGameplayAbilitySpecHandle Hand
 	{
 		const ABushidoFighter* Opp = Fighter->GetOpponent();
 		const float MaxDistance = Spec.Reach + 120.f;
-		if (!Opp || !Opp->IsDowned() || FVector::Dist2D(Opp->GetActorLocation(), Fighter->GetActorLocation()) > MaxDistance)
+		if (!Opp || !Opp->IsDowned() || FVector::Dist2D(Opp->GetBodyLocation(), Fighter->GetActorLocation()) > MaxDistance)
 		{
 			return false;
 		}
@@ -161,14 +161,11 @@ void UBushidoGA_Strike::TickHit()
 	}
 
 	ABushidoFighter* Opp = Fighter->GetOpponent();
-	if (!Opp || Opp->IsKnockedOut())
+	if (!Opp || Opp->IsKnockedOut() || !FBushidoCombatRules::CanHitTarget(ActiveSpec, Opp->IsDowned()))
 	{
 		return;
 	}
-	const UCapsuleComponent* Capsule = Opp->GetCapsuleComponent();
-	const FVector Point = Fighter->GetStrikePoint(ActiveSpec);
-	if (FBushidoCombatRules::SphereTouchesCapsule(Point, ActiveSpec.HitRadius, Opp->GetActorLocation(),
-		Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()))
+	if (Opp->GetHurtGap(Fighter->GetStrikePoint(ActiveSpec), ActiveSpec.HitRadius) <= 0.f)
 	{
 		bHasHit = true;
 		World->GetTimerManager().ClearTimer(HitTimer);

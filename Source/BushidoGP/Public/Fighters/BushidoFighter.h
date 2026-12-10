@@ -5,6 +5,7 @@
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
 #include "Combat/BushidoCombatTypes.h"
+#include "Input/BushidoInputTypes.h"
 #include "BushidoFighter.generated.h"
 
 class UAbilitySystemComponent;
@@ -55,12 +56,27 @@ public:
 	void SetFighterData(UBushidoFighterData* NewData) { FighterData = NewData; }
 	const UBushidoFighterData* GetDataOrDefault() const;
 
-	/** Tenta usar um golpe (mesma via do input). */
+	/** Tenta usar um golpe exatamente como pedido (sem contexto nem buffer). */
 	UFUNCTION(BlueprintCallable, Category = "Bushido")
 	bool TryStrike(EBushidoStrikeType Type);
 
+	/**
+	 * Caminho do botao: resolve o golpe contextual (pisao/tiro de meta/pedalada) e, se o lutador
+	 * estiver ocupado com outro golpe, guarda o comando no buffer. Retorna true se o golpe saiu agora.
+	 */
+	bool HandleStrikeInput(EBushidoStrikeType Type);
+
 	/** Ponto de impacto do golpe: osso da malha animada ou, sem malha, a frente da capsula. */
 	FVector GetStrikePoint(const FBushidoStrikeSpec& Spec) const;
+
+	/**
+	 * Folga (cm) entre a esfera de um golpe e a area de acerto deste lutador; <= 0 = acertou.
+	 * Em pe: a capsula. Caido: esferas nos ossos do corpo deitado (DownedHurtBones); sem malha, a capsula.
+	 */
+	float GetHurtGap(const FVector& Point, float Radius) const;
+
+	/** Onde o corpo esta: o quadril quando caido (a animacao leva o corpo para longe do centro), senao o ator. */
+	FVector GetBodyLocation() const;
 
 	/** Recebe um golpe que ja acertou: aplica guarda, dano, perda de stamina e reacao. */
 	FBushidoHitOutcome ReceiveHit(ABushidoFighter* Attacker, const FBushidoStrikeSpec& Spec);
@@ -110,6 +126,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Movimento", meta = (ClampMin = "0"))
 	float FaceOpponentInterpSpeed = 10.f;
 
+	/** Zona morta radial do analogico esquerdo. */
+	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Input", meta = (ClampMin = "0", ClampMax = "0.9"))
+	float StickDeadZone = 0.25f;
+
+	/** Vibracao do controle ao acertar, ser acertado e cair. */
+	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Input")
+	bool bForceFeedback = true;
+
 	/** Input: se vazios, sao criados em tempo de execucao com o mapeamento padrao (greybox). */
 	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Input")
 	TObjectPtr<UInputMappingContext> InputMapping;
@@ -138,6 +162,10 @@ private:
 	void Input_GuardLowStarted();
 	void Input_GuardLowCompleted();
 	void Input_Strike(EBushidoStrikeType Type);
+	void OnAbilityEnded(class UGameplayAbility* Ability);
+	void FlushInputBuffer();
+	bool IsStriking() const;
+	void PlayRumble(float Intensity, float Duration) const;
 
 	void SetGuardTag(const FGameplayTag& Tag, bool bEnabled);
 	void SetLooseTag(const FGameplayTag& Tag, bool bEnabled);
@@ -147,6 +175,8 @@ private:
 	FTimerHandle GetUpTimer;
 	double LastStaminaSpendTime = -1000.0;
 	bool bAbilitySystemInitialized = false;
+	FBushidoInputBuffer InputBuffer;
+	double LastDemoStrikeTime = -1000.0;
 
 	/** Passo fixo da recuperacao de stamina (determinismo para o rollback futuro). */
 	static constexpr float StaminaRegenStep = 1.f / 20.f;

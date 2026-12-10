@@ -6,7 +6,7 @@ O script cria/atualiza (idempotente):
   /Game/Bushido/Materials/M_Greybox_Color (+ instancias)
   /Game/Bushido/Animations/AM_Jab
   /Game/Bushido/Data/DA_Fighter_Greybox, DA_Fighter_Opponent
-  /Game/Bushido/Maps/L_Greybox_Ring (ringue 7x7 m, 5 cordas, luz de arena)
+  /Game/Bushido/Maps/L_Greybox_Ring (tablado 7x7 m, 6x6 m entre as cordas, 5 cordas ate 1,35 m, luz de arena)
 e grava um relatorio em Saved/BushidoGreybox.json (inclui esqueleto de cada pacote de animacao).
 """
 import json
@@ -161,6 +161,10 @@ def build_fighter_data():
     anim_class = EAL.load_blueprint_class(ABP_UNARMED)
 
     def data(name, display, mesh_path, max_stamina, regen, walk):
+        # So cria: DataAsset existente ja foi ligado pelo wire_fighters.py (montagens, MetaHuman, frame data).
+        existing = load(f"{data_folder}/{name}")
+        if existing:
+            return existing
         fac = unreal.DataAssetFactory()
         fac.set_editor_property("data_asset_class", unreal.BushidoFighterData)
         da = create_or_load(name, data_folder, unreal.BushidoFighterData, fac)
@@ -209,31 +213,33 @@ def build_map(mats):
         a.set_folder_path(unreal.Name(folder))
         return a
 
-    # Medidas (cm). Area entre cordas 700x700; avental de 60 cm; plataforma 120 cm de altura.
-    inner = 700.0
+    # Medidas (cm), ringue de 5 cordas da era de ouro japonesa:
+    # tablado 7x7 m por fora; area de luta entre as cordas ~6x6 m (36 m2); avental de 50 cm;
+    # corda mais alta a ~1,35 m da lona; a 5a corda extra fica rente a lona para segurar quem luta no chao.
+    outer = 700.0
+    inner = 600.0
     half = inner / 2.0
-    apron = 60.0
-    plat = inner + 2 * apron
+    plat = outer
     top = 120.0
 
     mesh_actor("Piso_Arena", cube, (0, 0, -5), (60, 60, 0.1), mats["floor"], folder="Arena")
     mesh_actor("Plataforma", cube, (0, 0, top / 2.0), (plat / 100.0, plat / 100.0, top / 100.0), mats["apron"])
     mesh_actor("Lona", cube, (0, 0, top + 0.5), (plat / 100.0, plat / 100.0, 0.01), mats["canvas"])
 
-    post_h = 165.0
+    post_h = 150.0  # poste passa ~15 cm da corda mais alta
     corners = [(half, half, "pad_red"), (-half, -half, "pad_blue"), (half, -half, "post"), (-half, half, "post")]
     for i, (x, y, pad) in enumerate(corners):
         mesh_actor(f"Poste_{i+1}", cyl, (x, y, top + post_h / 2.0), (0.14, 0.14, post_h / 100.0), mats["post"])
-        mesh_actor(f"Protetor_{i+1}", cube, (x * 0.985, y * 0.985, top + 95.0), (0.3, 0.3, 1.5), mats[pad])
+        mesh_actor(f"Protetor_{i+1}", cube, (x * 0.985, y * 0.985, top + 76.0), (0.3, 0.3, 1.32), mats[pad])
 
-    # 5 cordas por lado (alturas acima da lona)
-    heights = [30.0, 60.0, 90.0, 120.0, 150.0]
+    # 5 cordas por lado (alturas acima da lona): a de baixo rente a lona, a de cima a 1,35 m, iguais entre si.
+    heights = [20.0, 48.75, 77.5, 106.25, 135.0]
     for h in heights:
         z = top + h
-        mesh_actor(f"Corda_N_{int(h)}", cyl, (0, half, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(0, 90, 0), folder="Ringue/Cordas")
-        mesh_actor(f"Corda_S_{int(h)}", cyl, (0, -half, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(0, 90, 0), folder="Ringue/Cordas")
-        mesh_actor(f"Corda_L_{int(h)}", cyl, (half, 0, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(90, 0, 0), folder="Ringue/Cordas")
-        mesh_actor(f"Corda_O_{int(h)}", cyl, (-half, 0, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(90, 0, 0), folder="Ringue/Cordas")
+        mesh_actor(f"Corda_N_{int(round(h))}", cyl, (0, half, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(0, 90, 0), folder="Ringue/Cordas")
+        mesh_actor(f"Corda_S_{int(round(h))}", cyl, (0, -half, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(0, 90, 0), folder="Ringue/Cordas")
+        mesh_actor(f"Corda_L_{int(round(h))}", cyl, (half, 0, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(90, 0, 0), folder="Ringue/Cordas")
+        mesh_actor(f"Corda_O_{int(round(h))}", cyl, (-half, 0, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(90, 0, 0), folder="Ringue/Cordas")
 
     # Iluminacao: arena escura, holofotes fortes sobre a lona.
     def tagged(a, label, folder="Luz"):

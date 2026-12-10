@@ -88,6 +88,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "0", ClampMax = "1"))
 	float DownedHealthFraction = 0.2f;
 
+	/** Caido: ossos do Manny que viram area de acerto (o corpo deitado, nao a capsula em pe). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras")
+	TArray<FName> DownedHurtBones = { TEXT("head"), TEXT("spine_03"), TEXT("pelvis"), TEXT("thigh_l"), TEXT("thigh_r"), TEXT("calf_l"), TEXT("calf_r") };
+
+	/** Raio (cm) da esfera em volta de cada osso do corpo caido. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "1"))
+	float DownedHurtRadius = 20.f;
+
 	/** Fracao da consciencia (Health) recuperada ao levantar. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "0", ClampMax = "1"))
 	float GetUpHealthFraction = 0.35f;
@@ -124,6 +132,10 @@ public:
 	/** Multiplicador da recuperacao enquanto segura a guarda. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Vitais", meta = (ClampMin = "0", ClampMax = "1"))
 	float GuardRegenMultiplier = 0.4f;
+
+	/** Segundos que um golpe apertado durante outro fica guardado para sair em seguida (buffer de comando). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Controle", meta = (ClampMin = "0", ClampMax = "1"))
+	float InputBufferWindow = 0.2f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movimento", meta = (ClampMin = "0"))
 	float WalkSpeed = 260.f;

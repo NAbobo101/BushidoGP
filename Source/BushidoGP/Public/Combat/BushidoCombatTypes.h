@@ -102,6 +102,15 @@ struct BUSHIDOGP_API FBushidoCombatRules
 	/** Aplica guarda: alta protege cabeca, baixa protege corpo; perna e oponente caido nao bloqueiam. */
 	static FBushidoHitOutcome ResolveHit(const FBushidoStrikeSpec& Strike, const FGameplayTagContainer& DefenderTags);
 
+	/**
+	 * O golpe pode atingir o alvo no estado dele? Caido, so golpe de chao (tiro de meta, pisao);
+	 * em pe, golpe de chao nao vale. A capsula do caido continua em pe, entao a regra vem antes da hitbox.
+	 */
+	static bool CanHitTarget(const FBushidoStrikeSpec& Strike, bool bTargetDowned) { return Strike.bTargetMustBeDowned == bTargetDowned; }
+
+	/** Folga (cm) entre a esfera do golpe e a capsula vertical do alvo; <= 0 = encostou. */
+	static float SphereCapsuleGap(const FVector& Point, float Radius, const FVector& CapsuleCenter, float CapsuleRadius, float CapsuleHalfHeight);
+
 	/** Esfera (ponto, raio) toca a capsula vertical do alvo? */
 	static bool SphereTouchesCapsule(const FVector& Point, float Radius, const FVector& CapsuleCenter, float CapsuleRadius, float CapsuleHalfHeight);
 };

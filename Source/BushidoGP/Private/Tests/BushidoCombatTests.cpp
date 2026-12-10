@@ -2,86 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-#include "AbilitySystemComponent.h"
-#include "Animation/BushidoFighterAnimInstance.h"
-#include "Combat/BushidoCombatTypes.h"
-#include "Core/BushidoGameplayTags.h"
-#include "Engine/Engine.h"
-#include "Engine/World.h"
-#include "GameFramework/WorldSettings.h"
-#include "Fighters/BushidoFighter.h"
-#include "Fighters/BushidoVitalsAttributeSet.h"
-#include "GameFramework/CharacterMovementComponent.h"
-
-namespace BushidoTest
-{
-	constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter;
-
-	FBushidoStrikeSpec Strike(const FGameplayTag& Region, float Damage)
-	{
-		FBushidoStrikeSpec S;
-		S.Region = Region;
-		S.Damage = Damage;
-		return S;
-	}
-
-	/** Mundo de jogo minimo, sem interface, com dois lutadores frente a frente. */
-	struct FArena
-	{
-		UWorld* World = nullptr;
-		ABushidoFighter* A = nullptr;
-		ABushidoFighter* B = nullptr;
-
-		explicit FArena(float Distance = 100.f)
-		{
-			World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("BushidoTestArena"));
-			FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
-			Context.SetCurrentWorld(World);
-			World->InitializeActorsForPlay(FURL());
-			World->BeginPlay();
-			// Sem GameMode o mundo nao "comeca a jogar": dispara o BeginPlay manualmente.
-			World->GetWorldSettings()->NotifyBeginPlay();
-
-			A = Spawn(FVector(0.f, 0.f, 200.f), FRotator::ZeroRotator);
-			B = Spawn(FVector(Distance, 0.f, 200.f), FRotator(0.f, 180.f, 0.f));
-			A->SetOpponent(B);
-			B->SetOpponent(A);
-		}
-
-		~FArena()
-		{
-			GEngine->DestroyWorldContext(World);
-			World->DestroyWorld(false);
-		}
-
-		ABushidoFighter* Spawn(const FVector& Location, const FRotator& Rotation) const
-		{
-			FActorSpawnParameters Params;
-			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			ABushidoFighter* F = World->SpawnActor<ABushidoFighter>(ABushidoFighter::StaticClass(), Location, Rotation, Params);
-			F->GetCharacterMovement()->GravityScale = 0.f;
-			return F;
-		}
-
-		void Tick(float Seconds) const
-		{
-			constexpr float Dt = 1.f / 60.f;
-			for (float T = 0.f; T < Seconds; T += Dt)
-			{
-				// O TimerManager so roda uma vez por frame da engine; fora do loop principal o contador nao anda.
-				++GFrameCounter;
-				World->Tick(LEVELTICK_All, Dt);
-			}
-		}
-
-		static float Health(const ABushidoFighter* F) { return F->GetVitals()->GetHealth(); }
-		static float Stamina(const ABushidoFighter* F) { return F->GetVitals()->GetStamina(); }
-		static void SetHealth(ABushidoFighter* F, float V)
-		{
-			F->GetAbilitySystemComponent()->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHealthAttribute(), V);
-		}
-	};
-}
+#include "BushidoTestArena.h"
 
 // ---------------------------------------------------------------- regras puras
 
@@ -106,6 +27,19 @@ bool FBushidoRulesGuardTest::RunTest(const FString&)
 	TestTrue(TEXT("Guarda baixa protege o corpo"), FBushidoCombatRules::ResolveHit(Strike(BushidoTags::Damage_Region_Body, 10.f), Low).bBlocked);
 	TestFalse(TEXT("Chute na perna nao e bloqueavel"), FBushidoCombatRules::ResolveHit(Strike(BushidoTags::Damage_Region_Leg, 10.f), Low).bBlocked);
 	TestFalse(TEXT("Caido nao bloqueia"), FBushidoCombatRules::ResolveHit(Strike(BushidoTags::Damage_Region_Head, 10.f), HighDowned).bBlocked);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBushidoRulesTargetStateTest, "Bushido.Combat.Rules.TargetState", BushidoTest::Flags)
+bool FBushidoRulesTargetStateTest::RunTest(const FString&)
+{
+	FBushidoStrikeSpec Standing;
+	FBushidoStrikeSpec Ground;
+	Ground.bTargetMustBeDowned = true;
+	TestTrue(TEXT("Golpe em pe acerta quem esta em pe"), FBushidoCombatRules::CanHitTarget(Standing, false));
+	TestFalse(TEXT("Golpe em pe passa por cima de quem esta caido"), FBushidoCombatRules::CanHitTarget(Standing, true));
+	TestTrue(TEXT("Golpe de chao acerta o caido"), FBushidoCombatRules::CanHitTarget(Ground, true));
+	TestFalse(TEXT("Golpe de chao nao vale em pe"), FBushidoCombatRules::CanHitTarget(Ground, false));
 	return true;
 }
 
@@ -187,6 +121,17 @@ bool FBushidoWorldGroundGameTest::RunTest(const FString&)
 	TestTrue(TEXT("Pisao liberado"), Arena.A->TryStrike(EBushidoStrikeType::Stomp));
 	Arena.Tick(1.0f);
 	TestTrue(TEXT("Reserva zerada no chao = nocaute"), Arena.B->IsKnockedOut());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBushidoWorldNoStandingHitOnDownedTest, "Bushido.Combat.World.StandingStrikeMissesDowned", BushidoTest::Flags)
+bool FBushidoWorldNoStandingHitOnDownedTest::RunTest(const FString&)
+{
+	BushidoTest::FArena Arena;
+	Arena.B->EnterDowned();
+	Arena.A->TryStrike(EBushidoStrikeType::Jab);
+	Arena.Tick(0.6f);
+	TestEqual(TEXT("Jab em pe nao acerta o caido"), BushidoTest::FArena::Health(Arena.B), 20.f);
 	return true;
 }
 
