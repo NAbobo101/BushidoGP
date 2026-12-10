@@ -33,3 +33,7 @@ compile_commands.json
 # Sistema
 Thumbs.db
 desktop.ini
+
+# Python
+__pycache__/
+*.pyc

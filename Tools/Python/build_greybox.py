@@ -243,7 +243,7 @@ def build_map(mats):
         return a
 
     sky = tagged(eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1500)), "SkyLight_Fraca")
-    sky.light_component.set_intensity(0.15)
+    sky.light_component.set_intensity(0.05)
     sky.light_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
 
     for i, (x, y) in enumerate([(250, 250), (-250, -250), (250, -250), (-250, 250)]):
@@ -252,7 +252,7 @@ def build_map(mats):
         rot = unreal.MathLibrary.find_look_at_rotation(spot.get_actor_location(), target)
         spot.set_actor_rotation(rot, False)
         lc = spot.spot_light_component
-        lc.set_intensity(60000.0)
+        lc.set_intensity(600.0)  # candelas; calibrado com exposicao fixa EV 1
         lc.set_editor_property("outer_cone_angle", 28.0)
         lc.set_editor_property("inner_cone_angle", 18.0)
         lc.set_editor_property("attenuation_radius", 3000.0)
