@@ -12,6 +12,6 @@ public class BushidoGP : ModuleRules
 			"GameplayAbilities", "GameplayTags", "GameplayTasks"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "AnimGraphRuntime", "IKRig" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AnimGraphRuntime", "IKRig", "AssetRegistry" });
 	}
 }

@@ -46,6 +46,8 @@ protected:
 	float RingInnerHalfSize = 300.f;
 
 public:
+	const FVector& GetRingCenter() const { return RingCenter; }
+
 	/** Distancia (cm, no plano) ate a corda mais proxima; negativa fora do ringue. */
 	float DistanceToRopes(const FVector& Location) const
 	{

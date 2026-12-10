@@ -22,6 +22,8 @@
 #include "Fighters/BushidoFighterData.h"
 #include "Fighters/BushidoVitalsAttributeSet.h"
 #include "Match/BushidoGameMode.h"
+#include "Match/BushidoFightScenario.h"
+#include "UObject/StrongObjectPtr.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -41,7 +43,14 @@ namespace
 	TAutoConsoleVariable<int32> CVarDemoStrike(TEXT("bushido.Demo.Strike"), -1,
 		TEXT("Golpe repetido pelo lutador do jogador (0 Jab, 1 Cross, 2 BodyKick, 3 LegKick, 4 Knee, 5 SoccerKick, 6 Stomp, 7 Upkick; -1 desliga)."));
 	TAutoConsoleVariable<float> CVarDemoInterval(TEXT("bushido.Demo.Interval"), 2.f, TEXT("Segundos entre os golpes de demonstracao."));
-	TAutoConsoleVariable<int32> CVarDemoKnockdown(TEXT("bushido.Demo.Knockdown"), 0, TEXT("1 = derruba o oponente do jogador sempre que ele estiver em pe (para ver a queda e o jogo de chao)."));
+	TAutoConsoleVariable<int32> CVarDemoKnockdown(TEXT("bushido.Demo.Knockdown"), 0, TEXT("1 = derruba o oponente do jogador quando ele estiver firme de novo (ver queda e levantar)."));
+	TAutoConsoleVariable<int32> CVarDemoFallProfile(TEXT("bushido.Demo.FallProfile"), -1,
+		TEXT("Perfil de dano da queda de demonstracao: -1 dano real, 0 cabeca, 1 barriga, 2 perna esquerda, 3 perna direita, 4 cabeca grogue (levanta devagar), 5 alterna 0..4."));
+	TAutoConsoleVariable<float> CVarDemoKnockdownPause(TEXT("bushido.Demo.KnockdownPause"), 1.5f, TEXT("Segundos firme antes da proxima queda de demonstracao."));
+	TAutoConsoleVariable<FString> CVarScenario(TEXT("bushido.Scenario"), TEXT(""),
+		TEXT("Roda um cenario de luta (/Game/Bushido/Scenarios/<nome>) no PIE: posiciona, aplica o estado, executa a linha do tempo e loga as verificacoes."));
+	TAutoConsoleVariable<int32> CVarScenarioLoop(TEXT("bushido.Scenario.Loop"), 1, TEXT("1 = repete o cenario ao terminar."));
+	TAutoConsoleVariable<int32> CVarDemoCameraSide(TEXT("bushido.Demo.CameraSide"), 0, TEXT("1 = camera de lado, aberta, para ver os dois lutadores."));
 	TAutoConsoleVariable<float> CVarDemoTimeDilation(TEXT("bushido.Demo.TimeDilation"), 1.f, TEXT("Camera lenta do mundo durante a demonstracao (1 = normal)."));
 }
 #endif
@@ -198,7 +207,6 @@ void ABushidoFighter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		World->GetTimerManager().ClearTimer(GetUpTimer);
 		World->GetTimerManager().ClearTimer(FallTimer);
 		World->GetTimerManager().ClearTimer(GetUpBlendTimer);
-		World->GetTimerManager().ClearTimer(GetUpPhaseTimer);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -313,11 +321,47 @@ void ABushidoFighter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 #if !UE_BUILD_SHIPPING
+	if (IsPlayerControlled())
+	{
+		TickScenario();
+	}
+	if (CVarDemoCameraSide.GetValueOnGameThread() > 0 && IsPlayerControlled() && CameraBoom)
+	{
+		CameraBoom->SetRelativeRotation(FRotator(-8.f, 90.f, 0.f));
+		CameraBoom->TargetArmLength = 520.f;
+		CameraBoom->SocketOffset = FVector(0.f, -150.f, 40.f);
+	}
 	if (CVarDemoKnockdown.GetValueOnGameThread() > 0 && IsPlayerControlled())
 	{
-		if (ABushidoFighter* Opp = Opponent.Get(); Opp && !Opp->IsDowned() && !Opp->IsKnockedOut())
+		ABushidoFighter* Opp = Opponent.Get();
+		const double Now = GetWorld()->GetTimeSeconds();
+		const bool bFirm = Opp && !Opp->IsDowned() && !Opp->IsKnockedOut() && Opp->GetGetUpPhase() == EBushidoGetUpPhase::None;
+		if (!bFirm)
 		{
-			Opp->EnterDowned();
+			LastDemoStrikeTime = Now; // reaproveitado como "desde quando esta firme"
+		}
+		else if (Now - LastDemoStrikeTime >= CVarDemoKnockdownPause.GetValueOnGameThread())
+		{
+			const int32 Setting = CVarDemoFallProfile.GetValueOnGameThread();
+			const int32 Profile = Setting == 5 ? (DemoFallCount++ % 5) : Setting;
+			if (Profile < 0)
+			{
+				Opp->EnterDowned();
+			}
+			else
+			{
+				FBushidoDamageProfile P;
+				P.Head = (Profile == 0) ? 40.f : (Profile == 4 ? 90.f : 0.f);
+				P.Body = Profile == 1 ? 40.f : 0.f;
+				P.LegLeft = Profile == 2 ? 40.f : 0.f;
+				P.LegRight = Profile == 3 ? 40.f : 0.f;
+				if (Profile == 4)
+				{
+					Opp->GetAbilitySystemComponent()->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHeadDamageAttribute(), 90.f);
+				}
+				UE_LOG(LogBushido, Log, TEXT("DEMO: queda com perfil %d"), Profile);
+				Opp->EnterDownedWithProfile(P);
+			}
 		}
 	}
 	if (const int32 Demo = CVarDemoStrike.GetValueOnGameThread(); Demo >= 0 && Demo <= static_cast<int32>(EBushidoStrikeType::Upkick) && IsPlayerControlled())
@@ -479,7 +523,9 @@ void ABushidoFighter::EnterDownedWithProfile(const FBushidoDamageProfile& Profil
 
 	if (UWorld* World = GetWorld())
 	{
-		World->GetTimerManager().SetTimer(GetUpTimer, this, &ABushidoFighter::GetUp, FMath::Max(Data->DownedDuration, 0.1f), false);
+		// Um timer de passo fixo; quando levantar e cada fase saem do tempo desde o knockdown (sem acumular atraso).
+		DownedAt = World->GetTimeSeconds();
+		World->GetTimerManager().SetTimer(GetUpTimer, this, &ABushidoFighter::TickDownedState, FallStep, true);
 	}
 	UE_LOG(LogBushido, Log, TEXT("%s: KNOCKDOWN (reserva %.0f)"), *GetName(), Vitals->GetHealth());
 }
@@ -507,9 +553,9 @@ void ABushidoFighter::GetUp()
 	In.LegLeft = LegDamageLeft / MaxHealth;
 	In.LegRight = LegDamageRight / MaxHealth;
 	In.Stamina = Vitals->GetMaxStamina() > 0.f ? Vitals->GetStamina() / Vitals->GetMaxStamina() : 1.f;
-	if (const ABushidoGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ABushidoGameMode>() : nullptr)
 	{
-		In.DistanceToRopes = GM->DistanceToRopes(GetBodyLocation());
+		const ABushidoGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ABushidoGameMode>() : nullptr;
+		In.DistanceToRopes = (GM ? GM : GetDefault<ABushidoGameMode>())->DistanceToRopes(GetBodyLocation());
 	}
 	GetUpPlan = FBushidoGetUpRules::Plan(In, Data->GetUpRules);
 
@@ -537,6 +583,10 @@ void ABushidoFighter::GetUp()
 	UE_LOG(LogBushido, Log, TEXT("%s: levantando (%s, %d fases, %.1f s, apoio %s%s, consciencia %.0f)"), *GetName(),
 		*UEnum::GetValueAsString(GetUpPlan.Style), GetUpPlan.Steps.Num(), GetUpPlan.TotalTime(),
 		GetUpPlan.SupportSide > 0 ? TEXT("direita") : TEXT("esquerda"), GetUpPlan.bStumbles ? TEXT(", tropeca") : TEXT(""), Recovered);
+	if (GetUpStartAt <= 0.0 && GetWorld())
+	{
+		GetUpStartAt = GetWorld()->GetTimeSeconds();
+	}
 	EnterGetUpStep(0);
 }
 
@@ -545,6 +595,10 @@ void ABushidoFighter::EnterGetUpStep(int32 Index)
 	if (!GetUpPlan.Steps.IsValidIndex(Index))
 	{
 		ResetGetUp();
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(GetUpTimer);
+		}
 		RefreshMoveSpeed();
 		UE_LOG(LogBushido, Log, TEXT("%s: firme de novo"), *GetName());
 		return;
@@ -568,30 +622,54 @@ void ABushidoFighter::EnterGetUpStep(int32 Index)
 		GetCharacterMovement()->DisableMovement();
 	}
 	RefreshMoveSpeed();
-
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().SetTimer(GetUpPhaseTimer, this, &ABushidoFighter::AdvanceGetUp, FMath::Max(GetUpPlan.Steps[Index].Duration, 0.01f), false);
-	}
 }
 
-void ABushidoFighter::AdvanceGetUp()
+void ABushidoFighter::TickDownedState()
 {
-	if (IsKnockedOut())
+	UWorld* World = GetWorld();
+	if (!World || IsKnockedOut())
 	{
 		return;
 	}
-	EnterGetUpStep(GetUpStep + 1);
+	const double Now = World->GetTimeSeconds();
+	const float DownedDuration = FMath::Max(GetDataOrDefault()->DownedDuration, 0.1f);
+	if (GetUpPhase == EBushidoGetUpPhase::None)
+	{
+		if (Now - DownedAt < DownedDuration)
+		{
+			return;
+		}
+		GetUpStartAt = DownedAt + DownedDuration; // agendado, nao "agora": quadro lento nao empurra o resto
+		GetUp();
+		if (GetUpPhase == EBushidoGetUpPhase::None)
+		{
+			return;
+		}
+	}
+	// Fase pelo tempo absoluto desde o inicio agendado.
+	const double Elapsed = Now - GetUpStartAt;
+	double End = 0.0;
+	int32 Index = GetUpPlan.Steps.Num();
+	for (int32 i = 0; i < GetUpPlan.Steps.Num(); ++i)
+	{
+		End += GetUpPlan.Steps[i].Duration;
+		if (Elapsed < End)
+		{
+			Index = i;
+			break;
+		}
+	}
+	if (Index != GetUpStep)
+	{
+		EnterGetUpStep(Index);
+	}
 }
 
 void ABushidoFighter::ResetGetUp()
 {
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(GetUpPhaseTimer);
-	}
 	GetUpPhase = EBushidoGetUpPhase::None;
 	GetUpStep = INDEX_NONE;
+	GetUpStartAt = 0.0;
 	SetLooseTag(BushidoTags::State_GetUp_Rising, false);
 	SetLooseTag(BushidoTags::State_GetUp_Unsteady, false);
 	SetLooseTag(BushidoTags::State_TurtlePosition, false);
@@ -909,6 +987,89 @@ void ABushidoFighter::Input_GuardLowCompleted() { SetGuardTag(BushidoTags::State
 void ABushidoFighter::Input_Strike(EBushidoStrikeType Type)
 {
 	HandleStrikeInput(Type);
+}
+
+ABushidoFighter::~ABushidoFighter() = default;
+
+void ABushidoFighter::SetGuard(bool bHigh, bool bLow)
+{
+	SetGuardTag(BushidoTags::State_Guard_High, bHigh);
+	SetGuardTag(BushidoTags::State_Guard_Low, bLow);
+}
+
+void ABushidoFighter::ResetForScenario()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(GetUpTimer);
+	}
+	ResetGetUp();
+	EndPhysics();
+	StopAnimMontage();
+	InputBuffer.Clear();
+	if (AbilitySystem && Vitals)
+	{
+		AbilitySystem->CancelAllAbilities();
+		for (const FGameplayTag& Tag : { FGameplayTag(BushidoTags::State_Ground_Downed), FGameplayTag(BushidoTags::State_KnockedOut),
+			FGameplayTag(BushidoTags::State_Guard_High), FGameplayTag(BushidoTags::State_Guard_Low), FGameplayTag(BushidoTags::State_Exhausted) })
+		{
+			SetLooseTag(Tag, false);
+		}
+		SetLooseTag(BushidoTags::State_Standing, true);
+		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHealthAttribute(), Vitals->GetMaxHealth());
+		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetStaminaAttribute(), Vitals->GetMaxStamina());
+		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHeadDamageAttribute(), 0.f);
+		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetBodyDamageAttribute(), 0.f);
+		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetLegDamageAttribute(), 0.f);
+	}
+	LegDamageLeft = LegDamageRight = 0.f;
+	LastHitPush = FVector2D(-1.f, 0.f);
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	RefreshMoveSpeed();
+}
+
+void ABushidoFighter::TickScenario()
+{
+#if !UE_BUILD_SHIPPING
+	const FString Wanted = CVarScenario.GetValueOnGameThread();
+	UWorld* World = GetWorld();
+	if (Wanted.IsEmpty() || !World || !Opponent.IsValid())
+	{
+		ScenarioRunner.Reset();
+		ScenarioName.Reset();
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const bool bRestart = ScenarioRunner && !ScenarioRunner->Update(static_cast<float>(Now - ScenarioStart)) && CVarScenarioLoop.GetValueOnGameThread() > 0
+		&& Now - ScenarioStart > ScenarioAsset->Duration + 1.5;
+	if (Wanted != ScenarioName || bRestart)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Bushido/Scenarios/%s.%s"), *Wanted, *Wanted);
+		const UBushidoFightScenario* Loaded = LoadObject<UBushidoFightScenario>(nullptr, *Path);
+		ScenarioName = Wanted;
+		if (!Loaded)
+		{
+			UE_LOG(LogBushido, Warning, TEXT("Cenario nao encontrado: %s"), *Path);
+			ScenarioRunner.Reset();
+			return;
+		}
+		ScenarioAsset.Reset(Loaded);
+		const ABushidoGameMode* GM = World->GetAuthGameMode<ABushidoGameMode>();
+		const FVector Center = (GM ? GM : GetDefault<ABushidoGameMode>())->GetRingCenter();
+		ScenarioRunner = MakeUnique<FBushidoScenarioRunner>(Loaded, this, Opponent.Get(), Center);
+		ScenarioRunner->Setup();
+		ScenarioStart = Now;
+		if (CameraBoom)
+		{
+			const bool bClose = Loaded->Camera == EBushidoScenarioCamera::Close;
+			const bool bSide = Loaded->Camera != EBushidoScenarioCamera::Behind;
+			CameraBoom->SetRelativeRotation(bSide ? FRotator(bClose ? -20.f : -8.f, 90.f, 0.f) : FRotator(-12.f, 0.f, 0.f));
+			CameraBoom->TargetArmLength = bClose ? 380.f : (bSide ? 520.f : 420.f);
+			CameraBoom->SocketOffset = bSide ? FVector(0.f, bClose ? -120.f : -150.f, 40.f) : FVector(0.f, 90.f, 70.f);
+		}
+	}
+#endif
 }
 
 bool ABushidoFighter::IsStriking() const

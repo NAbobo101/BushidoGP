@@ -87,6 +87,18 @@ public:
 	/** Dano acumulado que decide a queda (cabeca, corpo, perna esquerda/direita, empurrao do ultimo golpe). */
 	FBushidoDamageProfile GetDamageProfile() const;
 
+	/** Dano acumulado em cada perna (cenarios e testes). */
+	void SetLegDamage(float Left, float Right) { LegDamageLeft = Left; LegDamageRight = Right; }
+
+	/** Liga/desliga a guarda como o botao faria. */
+	void SetGuard(bool bHigh, bool bLow);
+
+	/** Atualiza ja o estado do chao (fase do levantar) para o tempo atual. Idempotente. */
+	void SyncDownedState() { if (IsDowned() || GetUpPhase != EBushidoGetUpPhase::None) { TickDownedState(); } }
+
+	/** Volta ao estado de inicio de luta (em pe, sem fisica, vitais cheios, dano zerado). Para cenarios. */
+	void ResetForScenario();
+
 	/** Derruba usando um perfil de dano dado (testes e demonstracao). */
 	void EnterDownedWithProfile(const FBushidoDamageProfile& Profile);
 
@@ -113,6 +125,7 @@ public:
 	FBushidoFighterEvent OnKnockedOut;
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual ~ABushidoFighter() override;
 	virtual void PossessedBy(AController* NewController) override;
 
 protected:
@@ -196,7 +209,7 @@ private:
 	void TickGetUpBlend();
 	void EndPhysics();
 	void EnterGetUpStep(int32 Index);
-	void AdvanceGetUp();
+	void TickDownedState();
 	void ResetGetUp();
 
 	void SetGuardTag(const FGameplayTag& Tag, bool bEnabled);
@@ -209,6 +222,12 @@ private:
 	bool bAbilitySystemInitialized = false;
 	FBushidoInputBuffer InputBuffer;
 	double LastDemoStrikeTime = -1000.0;
+	int32 DemoFallCount = 0;
+	TUniquePtr<class FBushidoScenarioRunner> ScenarioRunner;
+	TStrongObjectPtr<const class UBushidoFightScenario> ScenarioAsset;
+	FString ScenarioName;
+	double ScenarioStart = 0.0;
+	void TickScenario();
 
 	// Queda (ADR 0003)
 	FBushidoFallPlan FallPlan;
@@ -229,7 +248,9 @@ private:
 	FBushidoGetUpPlan GetUpPlan;
 	EBushidoGetUpPhase GetUpPhase = EBushidoGetUpPhase::None;
 	int32 GetUpStep = INDEX_NONE;
-	FTimerHandle GetUpPhaseTimer;
+	/** Instantes (tempo do mundo) do knockdown e do inicio agendado do levantar: as fases saem do tempo absoluto. */
+	double DownedAt = 0.0;
+	double GetUpStartAt = 0.0;
 	static constexpr float FallStep = 1.f / 30.f;
 
 	/** Passo fixo da recuperacao de stamina (determinismo para o rollback futuro). */
