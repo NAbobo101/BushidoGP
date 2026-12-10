@@ -1,0 +1,35 @@
+# Unreal Engine — gerados (recriáveis a qualquer momento)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/Windows/
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# IDE / ferramentas
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+.vsconfig
+compile_commands.json
+.cache/
+
+# Unreal MCP: o .mcp.json é gerado pelo editor (ModelContextProtocol.GenerateClientConfig)
+.mcp.json
+
+
+# Blender
+*.blend1
+*.blend2
+
+# Sistema
+Thumbs.db
+desktop.ini
