@@ -115,23 +115,24 @@ void UBushidoGA_Strike::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 		World->GetTimerManager().SetTimer(ActiveStartTimer, this, &UBushidoGA_Strike::BeginActiveWindow, FMath::Max(ActiveSpec.ActiveStart, 0.001f), false);
 	}
 
-	UAnimMontage* MontageToPlay = Fighter ? Fighter->GetDataOrDefault()->GetStrikeMontage(StrikeType).LoadSynchronous() : nullptr;
-	const bool bHasAnimInstance = Fighter && Fighter->GetMesh() && Fighter->GetMesh()->GetAnimInstance();
-	if (MontageToPlay && bHasAnimInstance)
-	{
-		UAbilityTask_PlayMontageAndWait* Task = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, MontageToPlay);
-		Task->OnCompleted.AddDynamic(this, &UBushidoGA_Strike::OnStrikeFinished);
-		Task->OnBlendOut.AddDynamic(this, &UBushidoGA_Strike::OnStrikeFinished);
-		Task->OnInterrupted.AddDynamic(this, &UBushidoGA_Strike::OnStrikeInterrupted);
-		Task->OnCancelled.AddDynamic(this, &UBushidoGA_Strike::OnStrikeInterrupted);
-		Task->ReadyForActivation();
-	}
-	else if (World)
+	// A ability dura o frame data (ativo + recuperacao); a montagem e cortada ao fim (bStopWhenAbilityEnds).
+	if (World)
 	{
 		const float Total = FMath::Max(ActiveSpec.ActiveEnd + ActiveSpec.Recovery, 0.05f);
 		World->GetTimerManager().SetTimer(FallbackTimer, this, &UBushidoGA_Strike::OnStrikeFinished, Total, false);
 	}
-	else
+
+	UAnimMontage* MontageToPlay = Fighter ? Fighter->GetDataOrDefault()->GetStrikeMontage(StrikeType).LoadSynchronous() : nullptr;
+	const bool bHasAnimInstance = Fighter && Fighter->GetMesh() && Fighter->GetMesh()->GetAnimInstance();
+	if (MontageToPlay && bHasAnimInstance)
+	{
+		UAbilityTask_PlayMontageAndWait* Task = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, MontageToPlay,
+			ActiveSpec.MontagePlayRate, NAME_None, true, 1.f, ActiveSpec.MontageStartTime);
+		Task->OnInterrupted.AddDynamic(this, &UBushidoGA_Strike::OnStrikeInterrupted);
+		Task->OnCancelled.AddDynamic(this, &UBushidoGA_Strike::OnStrikeInterrupted);
+		Task->ReadyForActivation();
+	}
+	else if (!World)
 	{
 		OnStrikeFinished();
 	}

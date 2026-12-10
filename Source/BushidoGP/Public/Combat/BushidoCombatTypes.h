@@ -59,6 +59,14 @@ struct FBushidoStrikeSpec
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Frame data", meta = (ClampMin = "0"))
 	float Recovery = 0.2f;
 
+	/** Segundos pulados no inicio da animacao (clipes com preparacao longa). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animacao", meta = (ClampMin = "0"))
+	float MontageStartTime = 0.f;
+
+	/** Velocidade da animacao. O frame data acima e em tempo de jogo, independente disto. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animacao", meta = (ClampMin = "0.1"))
+	float MontagePlayRate = 1.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Regras")
 	bool bTargetMustBeDowned = false;
 
