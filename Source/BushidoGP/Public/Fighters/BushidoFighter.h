@@ -210,6 +210,9 @@ private:
 	void EndPhysics();
 	void EnterGetUpStep(int32 Index);
 	void TickDownedState();
+	/** Visual do levantar por fase (pose da base congelada, subida esticada, solta no instavel). */
+	void ApplyGetUpVisual(EBushidoGetUpPhase Phase, EBushidoGetUpPhase Previous, float PhaseDuration);
+	const FBushidoGetUpVariant* GetActiveGetUpVariant() const;
 	void ResetGetUp();
 
 	void SetGuardTag(const FGameplayTag& Tag, bool bEnabled);
@@ -250,6 +253,7 @@ private:
 	int32 GetUpStep = INDEX_NONE;
 	/** Instantes (tempo do mundo) do knockdown e do inicio agendado do levantar: as fases saem do tempo absoluto. */
 	double DownedAt = 0.0;
+	int32 GetUpVariantIndex = INDEX_NONE;
 	double GetUpStartAt = 0.0;
 	static constexpr float FallStep = 1.f / 30.f;
 

@@ -115,6 +115,17 @@ struct FBushidoGetUpVariant
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Levantar", meta = (ClampMin = "0.1"))
 	float PlayRate = 1.f;
+
+	/** Quadro (s) da pose da base (sentado/agachado/quatro apoios): congelado nas fases Turning e Base. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fases", meta = (ClampMin = "0"))
+	float BaseTime = 0.f;
+
+	/** Trecho (s) da subida, esticado para durar a fase Rising da regra. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fases", meta = (ClampMin = "0"))
+	float RiseStart = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fases", meta = (ClampMin = "0"))
+	float RiseEnd = 0.f;
 };
 
 /** Regras puras da queda e do levantar (sem mundo, testaveis). */

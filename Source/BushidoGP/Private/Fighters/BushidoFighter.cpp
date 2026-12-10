@@ -359,6 +359,7 @@ void ABushidoFighter::Tick(float DeltaSeconds)
 				{
 					Opp->GetAbilitySystemComponent()->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHeadDamageAttribute(), 90.f);
 				}
+				Opp->SetLegDamage(P.LegLeft, P.LegRight);
 				UE_LOG(LogBushido, Log, TEXT("DEMO: queda com perfil %d"), Profile);
 				Opp->EnterDownedWithProfile(P);
 			}
@@ -377,7 +378,8 @@ void ABushidoFighter::Tick(float DeltaSeconds)
 #endif
 
 	// Encarar o oponente o tempo todo (por frame para a rotacao ser suave). Caido, nao gira.
-	if (const ABushidoFighter* Opp = Opponent.Get(); Opp && !IsDowned())
+	const bool bGettingUp = GetUpPhase == EBushidoGetUpPhase::Turning || GetUpPhase == EBushidoGetUpPhase::Base || GetUpPhase == EBushidoGetUpPhase::Rising;
+	if (const ABushidoFighter* Opp = Opponent.Get(); Opp && !IsDowned() && !bGettingUp)
 	{
 		FVector ToOpponent = Opp->GetBodyLocation() - GetActorLocation();
 		ToOpponent.Z = 0.f;
@@ -559,20 +561,18 @@ void ABushidoFighter::GetUp()
 	}
 	GetUpPlan = FBushidoGetUpRules::Plan(In, Data->GetUpRules);
 
-	// Levanta de onde o corpo de referencia esta (regra), nao de onde a fisica deixou.
+	// Levanta de onde o corpo de referencia esta (regra), de frente para o oponente (technical stand-up).
 	StopAnimMontage();
 	const FVector Pelvis = GetBodyLocation();
-	SetActorLocation(FVector(Pelvis.X, Pelvis.Y, GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
-
-	// Visual: a animacao de levantar e esticada para durar ate o fim da subida (Rising).
-	const float UntilStanding = GetUpPlan.TotalTime() - (GetUpPlan.Steps.Num() ? GetUpPlan.Steps.Last().Duration : 0.f);
-	const int32 Variant = FBushidoFallRules::ChooseGetUp(Data->GetUpVariants, In.Orientation);
-	const TSoftObjectPtr<UAnimMontage>& Montage = Data->GetUpVariants.IsValidIndex(Variant) ? Data->GetUpVariants[Variant].Montage : Data->GetUpMontage;
-	const float StartTime = Data->GetUpVariants.IsValidIndex(Variant) ? Data->GetUpVariants[Variant].StartTime : 0.f;
-	if (const UAnimMontage* Loaded = Montage.LoadSynchronous(); Loaded && UntilStanding > 0.f)
+	FRotator Facing = GetActorRotation();
+	if (const ABushidoFighter* Opp = Opponent.Get())
 	{
-		PlayReaction(Montage, FMath::Max((Loaded->GetPlayLength() - StartTime) / UntilStanding, 0.1f), StartTime);
+		Facing = (Opp->GetActorLocation() - Pelvis).GetSafeNormal2D().Rotation();
 	}
+	SetActorLocationAndRotation(FVector(Pelvis.X, Pelvis.Y, GetActorLocation().Z), Facing, false, nullptr, ETeleportType::TeleportPhysics);
+	GetUpVariantIndex = FBushidoFallRules::ChooseGetUp(Data->GetUpVariants, In.Orientation);
+
+	// A fisica sai ao longo de toda a fase Turning, rumo a pose da base.
 	if (bRagdoll && GetWorld())
 	{
 		GetWorld()->GetTimerManager().ClearTimer(FallTimer);
@@ -604,7 +604,9 @@ void ABushidoFighter::EnterGetUpStep(int32 Index)
 		return;
 	}
 	GetUpStep = Index;
+	const EBushidoGetUpPhase Previous = GetUpPhase;
 	GetUpPhase = GetUpPlan.Steps[Index].Phase;
+	ApplyGetUpVisual(GetUpPhase, Previous, GetUpPlan.Steps[Index].Duration);
 	const bool bOnGround = FBushidoGetUpRules::CountsAsDowned(GetUpPhase);
 
 	SetLooseTag(BushidoTags::State_Ground_Downed, bOnGround);
@@ -622,6 +624,47 @@ void ABushidoFighter::EnterGetUpStep(int32 Index)
 		GetCharacterMovement()->DisableMovement();
 	}
 	RefreshMoveSpeed();
+}
+
+const FBushidoGetUpVariant* ABushidoFighter::GetActiveGetUpVariant() const
+{
+	const TArray<FBushidoGetUpVariant>& Variants = GetDataOrDefault()->GetUpVariants;
+	return Variants.IsValidIndex(GetUpVariantIndex) ? &Variants[GetUpVariantIndex] : nullptr;
+}
+
+void ABushidoFighter::ApplyGetUpVisual(EBushidoGetUpPhase Phase, EBushidoGetUpPhase Previous, float PhaseDuration)
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	const FBushidoGetUpVariant* V = GetActiveGetUpVariant();
+	UAnimMontage* Montage = V ? V->Montage.LoadSynchronous() : nullptr;
+	if (!Anim || !Montage)
+	{
+		return;
+	}
+	const float Length = Montage->GetPlayLength();
+	switch (Phase)
+	{
+	case EBushidoGetUpPhase::Turning:
+	case EBushidoGetUpPhase::Base:
+		// Pose da base congelada. Vindo do tropeco (Rising), volta com a transicao da montagem.
+		if (Phase == EBushidoGetUpPhase::Turning || Previous == EBushidoGetUpPhase::Rising || !Anim->Montage_IsPlaying(Montage))
+		{
+			Anim->Montage_Play(Montage, 1.f, EMontagePlayReturnType::MontageLength, FMath::Clamp(V->BaseTime, 0.f, Length));
+			Anim->Montage_Pause(Montage);
+		}
+		break;
+	case EBushidoGetUpPhase::Rising:
+	{
+		const float From = FMath::Clamp(V->RiseStart, 0.f, Length);
+		const float To = FMath::Clamp(V->RiseEnd > V->RiseStart ? V->RiseEnd : Length, From, Length);
+		Anim->Montage_Play(Montage, FMath::Max((To - From) / FMath::Max(PhaseDuration, 0.05f), 0.05f), EMontagePlayReturnType::MontageLength, From);
+		break;
+	}
+	case EBushidoGetUpPhase::Unsteady:
+	case EBushidoGetUpPhase::None:
+		Anim->Montage_Stop(0.25f, Montage);
+		break;
+	}
 }
 
 void ABushidoFighter::TickDownedState()
@@ -793,7 +836,8 @@ void ABushidoFighter::TickPhysicsFall()
 void ABushidoFighter::TickGetUpBlend()
 {
 	USkeletalMeshComponent* MeshComp = GetMesh();
-	const float BlendTime = FMath::Max(GetDataOrDefault()->Fall.GetUpBlendTime, FallStep);
+	const float TurningTime = GetUpPlan.Steps.Num() > 0 ? GetUpPlan.Steps[0].Duration : 0.f;
+	const float BlendTime = FMath::Max(FMath::Max(GetDataOrDefault()->Fall.GetUpBlendTime, TurningTime), FallStep);
 	GetUpBlendElapsed += FallStep;
 	const float Weight = 1.f - FMath::Clamp(GetUpBlendElapsed / BlendTime, 0.f, 1.f);
 	if (MeshComp)

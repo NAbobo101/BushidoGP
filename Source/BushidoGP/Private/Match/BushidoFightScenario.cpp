@@ -6,6 +6,8 @@
 #include "Fighters/BushidoFighter.h"
 #include "Fighters/BushidoVitalsAttributeSet.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 
 FBushidoScenarioRunner::FBushidoScenarioRunner(const UBushidoFightScenario* InScenario, ABushidoFighter* InA, ABushidoFighter* InB, const FVector& InRingCenter)
 	: Scenario(InScenario), A(InA), B(InB), RingCenter(InRingCenter)
@@ -182,6 +184,16 @@ FBushidoScenarioResult FBushidoScenarioRunner::Evaluate(const FBushidoScenarioEx
 	case EBushidoScenarioCheck::HealthBelow: R.bPassed = V->GetHealth() < E.Value; Seen = FString::Printf(TEXT("consciencia %.1f"), V->GetHealth()); break;
 	case EBushidoScenarioCheck::HealthAbove: R.bPassed = V->GetHealth() > E.Value; Seen = FString::Printf(TEXT("consciencia %.1f"), V->GetHealth()); break;
 	case EBushidoScenarioCheck::StaminaBelow: R.bPassed = V->GetStamina() < E.Value; Seen = FString::Printf(TEXT("stamina %.1f"), V->GetStamina()); break;
+	case EBushidoScenarioCheck::PelvisBelow:
+	case EBushidoScenarioCheck::PelvisAbove:
+	{
+		const USkeletalMeshComponent* Mesh = F->GetMesh();
+		const float Canvas = F->GetActorLocation().Z - F->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		const float H = Mesh && Mesh->DoesSocketExist(TEXT("pelvis")) ? Mesh->GetSocketLocation(TEXT("pelvis")).Z - Canvas : -1.f;
+		R.bPassed = H >= 0.f && (E.Check == EBushidoScenarioCheck::PelvisBelow ? H < E.Value : H > E.Value);
+		Seen = FString::Printf(TEXT("quadril a %.0f cm da lona, fase %s"), H, *UEnum::GetValueAsString(F->GetGetUpPhase()));
+		break;
+	}
 	case EBushidoScenarioCheck::Downed: R.bPassed = F->IsDowned(); break;
 	case EBushidoScenarioCheck::NotDowned: R.bPassed = !F->IsDowned(); break;
 	case EBushidoScenarioCheck::KnockedOut: R.bPassed = F->IsKnockedOut(); break;

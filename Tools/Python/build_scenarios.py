@@ -121,7 +121,12 @@ def build():
               expect(5.7, 1, "GET_UP_PHASE", "subindo aos 5,7 s", enum_value=PHASE["Rising"]),
               expect(5.7, 1, "NOT_DOWNED", "subindo ja nao conta como caido"),
               expect(6.5, 1, "GET_UP_PHASE", "instavel aos 6,5 s", enum_value=PHASE["Unsteady"]),
-              expect(7.3, 1, "GET_UP_PHASE", "firme aos 7,3 s", enum_value=PHASE["None"])],
+              expect(7.3, 1, "GET_UP_PHASE", "firme aos 7,3 s", enum_value=PHASE["None"]),
+              # o visual acompanha a regra (altura do quadril do corpo, nao so o estado)
+              expect(3.5, 1, "PELVIS_BELOW", "visual: deitado antes de levantar", value=40.0),
+              expect(5.1, 1, "PELVIS_BELOW", "visual: agachado na base", value=70.0),
+              expect(5.1, 1, "PELVIS_ABOVE", "visual: saiu da lona na base", value=25.0),
+              expect(6.6, 1, "PELVIS_ABOVE", "visual: de pe quando instavel", value=85.0)],
              7.6, camera="CLOSE")
 
     scenario("SC_Levantar_Brucos", "Levantar de brucos (quatro apoios)",
@@ -145,6 +150,9 @@ def build():
               expect(6.4, 1, "GET_UP_PHASE", "tenta subir", enum_value=PHASE["Rising"]),
               expect(7.2, 1, "GET_UP_PHASE", "tropeca e volta para a base", enum_value=PHASE["Base"]),
               expect(7.2, 1, "DOWNED", "de volta ao chao"),
+              expect(7.6, 1, "PELVIS_BELOW", "visual: agachado de novo depois do tropeco", value=70.0),
+              expect(3.5, 1, "PELVIS_BELOW", "visual: deitado", value=40.0),
+              expect(10.0, 1, "PELVIS_ABOVE", "visual: de pe quando instavel", value=85.0),
               expect(8.4, 1, "GET_UP_PHASE", "sobe de novo", enum_value=PHASE["Rising"]),
               expect(9.6, 1, "GET_UP_PHASE", "instavel por mais tempo", enum_value=PHASE["Unsteady"]),
               expect(10.9, 1, "GET_UP_PHASE", "firme", enum_value=PHASE["None"])],
@@ -163,6 +171,7 @@ def build():
              fighter(DATA_A, -45), fighter(DATA_B, 45, health=3.0, leg_right_damage=60.0),
              [step(0.2, 0, "BUTTON", "JAB")],
              [expect(1.2, 1, "DOWNED", "o jab derrubou"),
+              expect(1.8, 1, "PELVIS_BELOW", "visual: ja esta deitado ~1,4 s depois do golpe", value=40.0),
               expect(1.2, 1, "FALL_KIND", "tombou para a direita (perna)", enum_value=FALL["Right"])],
              3.0, camera="SIDE")
 

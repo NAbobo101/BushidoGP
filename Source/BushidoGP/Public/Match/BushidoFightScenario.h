@@ -40,7 +40,9 @@ enum class EBushidoScenarioCheck : uint8
 	GetUpStyle,		// EnumValue = EBushidoGetUpStyle
 	FallKind,		// EnumValue = EBushidoFallKind
 	Turtle,
-	StaminaBelow
+	StaminaBelow,
+	PelvisBelow,	// altura do quadril (osso, cm acima da lona) < Value: o visual acompanha a regra
+	PelvisAbove
 };
 
 UENUM(BlueprintType)
