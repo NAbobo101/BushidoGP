@@ -5,6 +5,7 @@
 #include "Combat/BushidoCombatTypes.h"
 #include "Combat/BushidoFallTypes.h"
 #include "Combat/BushidoGetUpTypes.h"
+#include "Combat/BushidoDazeTypes.h"
 #include "BushidoFighterData.generated.h"
 
 class UBushidoGameplayAbility;
@@ -97,6 +98,10 @@ public:
 	/** Queda por fisica guiada pelo dano e corpo de referencia deitado (ADR 0003). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")
 	FBushidoFallSettings Fall;
+
+	/** Queixo: atordoamento por golpe na cabeca, recuperacao e efeitos (pernas falhando). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")
+	FBushidoDazeSettings Chin;
 
 	/** Regras do levantar: fases, tempos e modificadores (cabeca, perna, gas, cordas). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")

@@ -83,7 +83,7 @@ bool FBushidoGetUpGroggyWorldTest::RunTest(const FString&)
 	auto TimeToStand = [this](float HeadDamage)
 	{
 		BushidoTest::FArena Arena(400.f);
-		Arena.B->GetAbilitySystemComponent()->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHeadDamageAttribute(), HeadDamage);
+		Arena.B->SetDaze(HeadDamage / 100.f);
 		Arena.B->EnterDowned();
 		return TickUntil(Arena, [&Arena]() { return !Arena.B->IsDowned() && Arena.B->GetGetUpPhase() == EBushidoGetUpPhase::None; });
 	};

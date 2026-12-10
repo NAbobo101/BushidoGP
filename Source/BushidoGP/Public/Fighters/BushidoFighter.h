@@ -87,6 +87,13 @@ public:
 	/** Dano acumulado que decide a queda (cabeca, corpo, perna esquerda/direita, empurrao do ultimo golpe). */
 	FBushidoDamageProfile GetDamageProfile() const;
 
+	/** Atordoamento de agora (0..1). */
+	float GetDaze() const;
+	/** Define o atordoamento como se tivesse acabado de levar um golpe na cabeca (cenarios e testes). */
+	void SetDaze(float Value);
+	/** Multiplicador dos tempos dos golpes pelo atordoamento (>= 1). */
+	float GetStrikeTimeMultiplier() const;
+
 	/** Dano acumulado em cada perna (cenarios e testes). */
 	void SetLegDamage(float Left, float Right) { LegDamageLeft = Left; LegDamageRight = Right; }
 
@@ -254,6 +261,8 @@ private:
 	/** Instantes (tempo do mundo) do knockdown e do inicio agendado do levantar: as fases saem do tempo absoluto. */
 	double DownedAt = 0.0;
 	int32 GetUpVariantIndex = INDEX_NONE;
+	double LastHeadHitTime = -1000.0;
+	void ApplyDazeSway();
 	double GetUpStartAt = 0.0;
 	static constexpr float FallStep = 1.f / 30.f;
 

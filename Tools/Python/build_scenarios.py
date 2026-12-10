@@ -111,7 +111,7 @@ def build():
     # ---------------------------------------------------------------- levantar (ADR 0004)
     scenario("SC_Levantar_Costas", "Levantar de costas (inteiro)",
              "B cai de costas com pouco dano na cabeca: technical stand-up rapido.",
-             fighter(DATA_A, -150), fighter(DATA_B, 60, head_damage=20.0, start_downed=True),
+             fighter(DATA_A, -150), fighter(DATA_B, 60, head_damage=20.0, daze=0.2, start_downed=True),
              [],
              [expect(0.2, 1, "FALL_KIND", "queda: desaba (cabeca)", enum_value=FALL["Collapse"]),
               expect(4.3, 1, "GET_UP_STYLE", "estilo technical stand-up", enum_value=STYLE["Technical"]),
@@ -143,7 +143,7 @@ def build():
 
     scenario("SC_Levantar_Grogue", "Levantar grogue (tropeca)",
              "B com muito dano na cabeca: levanta devagar, tenta subir, as pernas nao seguram e volta para a base.",
-             fighter(DATA_A, -200), fighter(DATA_B, 0, head_damage=90.0, start_downed=True),
+             fighter(DATA_A, -200), fighter(DATA_B, 0, head_damage=90.0, daze=0.9, start_downed=True),
              [],
              [expect(4.5, 1, "GET_UP_PHASE", "virando devagar", enum_value=PHASE["Turning"]),
               expect(5.5, 1, "GET_UP_PHASE", "na base", enum_value=PHASE["Base"]),
@@ -160,7 +160,7 @@ def build():
 
     scenario("SC_Levantar_Cordas", "Levantar grogue nas cordas",
              "B grogue cai perto das cordas e levanta apoiado nelas.",
-             fighter(DATA_A, 0), fighter(DATA_B, 200, head_damage=60.0, start_downed=True),
+             fighter(DATA_A, 0), fighter(DATA_B, 200, head_damage=60.0, daze=0.6, start_downed=True),
              [],
              [expect(4.3, 1, "GET_UP_STYLE", "estilo cordas", enum_value=STYLE["Ropes"])],
              8.0, camera="SIDE")
@@ -174,6 +174,26 @@ def build():
               expect(1.8, 1, "PELVIS_BELOW", "visual: ja esta deitado ~1,4 s depois do golpe", value=40.0),
               expect(1.2, 1, "FALL_KIND", "tombou para a direita (perna)", enum_value=FALL["Right"])],
              3.0, camera="SIDE")
+
+    # ---------------------------------------------------------------- atordoamento (queixo)
+    scenario("SC_Grogue_PernasCedem", "Pernas cedem (atordoamento)",
+             "B ja grogue (0,7) leva tres jabs: as pernas cedem e ele desaba com consciencia sobrando.",
+             fighter(DATA_A, -45), fighter(DATA_B, 45, daze=0.7),
+             [step(0.2, 0, "BUTTON", "JAB"), step(1.0, 0, "BUTTON", "JAB"), step(1.8, 0, "BUTTON", "JAB")],
+             [expect(0.1, 1, "DAZE_ABOVE", "comeca grogue", value=0.6),
+              expect(2.8, 1, "DOWNED", "as pernas cederam"),
+              expect(2.8, 1, "FALL_KIND", "desabou (cabeca)", enum_value=FALL["Collapse"]),
+              expect(2.8, 1, "HEALTH_ABOVE", "caiu com consciencia sobrando", value=50.0),
+              expect(4.0, 1, "PELVIS_BELOW", "visual: deitado", value=40.0)],
+             4.5, camera="SIDE")
+
+    scenario("SC_Grogue_Recupera", "Clareia em pe",
+             "B grogue (0,6) sem levar golpe: depois de 2 s comeca a clarear e volta a andar normal.",
+             fighter(DATA_A, -150), fighter(DATA_B, 50, daze=0.6),
+             [],
+             [expect(1.5, 1, "DAZE_ABOVE", "ainda grogue antes do atraso", value=0.59),
+              expect(6.0, 1, "DAZE_BELOW", "clareou abaixo do limiar das pernas", value=0.35)],
+             6.5, camera="SIDE")
 
     # ---------------------------------------------------------------- em pe
     scenario("SC_Combo_Buffer", "Jab + direto pelo buffer",

@@ -319,6 +319,7 @@ void ABushidoFighter::SetLooseTag(const FGameplayTag& Tag, bool bEnabled)
 void ABushidoFighter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	ApplyDazeSway();
 
 #if !UE_BUILD_SHIPPING
 	if (IsPlayerControlled())
@@ -398,6 +399,17 @@ void ABushidoFighter::TickStaminaRegen()
 	}
 	const UBushidoFighterData* Data = GetDataOrDefault();
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+
+	// Clareia so em pe (no chao o levantar usa o atordoamento do momento da queda).
+	if (Vitals->GetDaze() > 0.f && !IsDowned() && GetUpPhase == EBushidoGetUpPhase::None)
+	{
+		const float NewDaze = FBushidoDazeRules::Recover(Vitals->GetDaze(), StaminaRegenStep, static_cast<float>(Now - LastHeadHitTime), Data->Chin);
+		if (NewDaze != Vitals->GetDaze())
+		{
+			AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetDazeAttribute(), NewDaze);
+			RefreshMoveSpeed();
+		}
+	}
 
 	if (Now - LastStaminaSpendTime >= Data->StaminaRegenDelay && Vitals->GetStamina() < Vitals->GetMaxStamina())
 	{
@@ -551,7 +563,7 @@ void ABushidoFighter::GetUp()
 	const float MaxHealth = FMath::Max(Vitals->GetMaxHealth(), 1.f);
 	FBushidoGetUpInput In;
 	In.Orientation = GetDownedOrientation();
-	In.Groggy = Vitals->GetHeadDamage() / MaxHealth;
+	In.Groggy = Vitals->GetDaze();
 	In.LegLeft = LegDamageLeft / MaxHealth;
 	In.LegRight = LegDamageRight / MaxHealth;
 	In.Stamina = Vitals->GetMaxStamina() > 0.f ? Vitals->GetStamina() / Vitals->GetMaxStamina() : 1.f;
@@ -905,6 +917,17 @@ FBushidoHitOutcome ABushidoFighter::ReceiveHit(ABushidoFighter* Attacker, const 
 		AbilitySystem->ApplyGameplayEffectSpecToSelf(*Damage.Data.Get());
 	}
 
+	// Queixo: golpe na cabeca atordoa; em 1 as pernas cedem mesmo com consciencia sobrando.
+	bool bLegsGiveOut = false;
+	if (Outcome.Damage > 0.f && Spec.Region.MatchesTagExact(BushidoTags::Damage_Region_Head) && Vitals)
+	{
+		const float NewDaze = FBushidoDazeRules::AfterHeadHit(Vitals->GetDaze(), Outcome.Damage, GetDataOrDefault()->Chin);
+		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetDazeAttribute(), NewDaze);
+		LastHeadHitTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+		bLegsGiveOut = FBushidoDazeRules::LegsGiveOut(NewDaze);
+		RefreshMoveSpeed();
+	}
+
 	// Memoria do corpo para a queda (ADR 0003): lado da perna atingida e para onde o golpe empurra.
 	if (Attacker)
 	{
@@ -928,6 +951,18 @@ FBushidoHitOutcome ABushidoFighter::ReceiveHit(ABushidoFighter* Attacker, const 
 		PlayReaction(GetDataOrDefault()->HitReactMontage);
 	}
 
+	if (bLegsGiveOut && !IsDowned() && !IsKnockedOut())
+	{
+		const float Before = Vitals->GetHealth();
+		UE_LOG(LogBushido, Log, TEXT("%s: as pernas cederam (atordoamento no maximo, consciencia %.0f)"), *GetName(), Before);
+		EnterDowned();
+		// Caiu pelas pernas, nao pela consciencia: nao perde a consciencia que tinha.
+		if (Before > Vitals->GetHealth())
+		{
+			AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHealthAttribute(), Before);
+		}
+	}
+
 	// Quem apanha sente mais que quem acerta.
 	const float Rumble = FBushidoInputRules::HitRumbleIntensity(Outcome.Damage + Outcome.DefenderStaminaDrain, Outcome.bBlocked);
 	PlayRumble(Rumble, 0.18f);
@@ -948,7 +983,8 @@ void ABushidoFighter::RefreshMoveSpeed()
 	const UBushidoFighterData* Data = GetDataOrDefault();
 	const bool bUnsteady = AbilitySystem && AbilitySystem->HasMatchingGameplayTag(BushidoTags::State_GetUp_Unsteady);
 	GetCharacterMovement()->MaxWalkSpeed = Data->WalkSpeed * (IsGuarding() ? Data->GuardWalkSpeedMultiplier : 1.f)
-		* (bUnsteady ? Data->GetUpRules.UnsteadySpeed : 1.f);
+		* (bUnsteady ? Data->GetUpRules.UnsteadySpeed : 1.f)
+		* FBushidoDazeRules::MoveSpeedMultiplier(Vitals ? Vitals->GetDaze() : 0.f, Data->Chin);
 }
 
 void ABushidoFighter::SetGuardTag(const FGameplayTag& Tag, bool bEnabled)
@@ -1065,6 +1101,7 @@ void ABushidoFighter::ResetForScenario()
 		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHeadDamageAttribute(), 0.f);
 		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetBodyDamageAttribute(), 0.f);
 		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetLegDamageAttribute(), 0.f);
+		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetDazeAttribute(), 0.f);
 	}
 	LegDamageLeft = LegDamageRight = 0.f;
 	LastHitPush = FVector2D(-1.f, 0.f);
@@ -1114,6 +1151,41 @@ void ABushidoFighter::TickScenario()
 		}
 	}
 #endif
+}
+
+float ABushidoFighter::GetDaze() const
+{
+	return Vitals ? Vitals->GetDaze() : 0.f;
+}
+
+void ABushidoFighter::SetDaze(float Value)
+{
+	if (AbilitySystem)
+	{
+		AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetDazeAttribute(), FMath::Clamp(Value, 0.f, 1.f));
+	}
+	LastHeadHitTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	RefreshMoveSpeed();
+}
+
+float ABushidoFighter::GetStrikeTimeMultiplier() const
+{
+	return FBushidoDazeRules::StrikeTimeMultiplier(GetDaze(), GetDataOrDefault()->Chin);
+}
+
+void ABushidoFighter::ApplyDazeSway()
+{
+	// So visual: o corpo balanca a partir dos pes (a raiz da malha fica na lona), mais forte quanto mais grogue.
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (!MeshComp || bRagdoll || IsDowned() || GetUpPhase == EBushidoGetUpPhase::Turning || GetUpPhase == EBushidoGetUpPhase::Base)
+	{
+		return;
+	}
+	const UBushidoFighterData* Data = GetDataOrDefault();
+	const float Amount = FBushidoDazeRules::Wobble(GetDaze(), Data->Chin) * Data->Chin.SwayDegrees;
+	const double T = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const FRotator Sway(FMath::Sin(T * 1.1 + 0.6) * Amount * 0.5f, 0.f, FMath::Sin(T * 1.7) * Amount);
+	MeshComp->SetRelativeRotation(Data->MeshRotation + Sway);
 }
 
 bool ABushidoFighter::IsStriking() const

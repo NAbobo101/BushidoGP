@@ -42,7 +42,9 @@ enum class EBushidoScenarioCheck : uint8
 	Turtle,
 	StaminaBelow,
 	PelvisBelow,	// altura do quadril (osso, cm acima da lona) < Value: o visual acompanha a regra
-	PelvisAbove
+	PelvisAbove,
+	DazeBelow,
+	DazeAbove
 };
 
 UENUM(BlueprintType)
@@ -85,6 +87,10 @@ struct FBushidoScenarioFighter
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano acumulado")
 	float LegRightDamage = 0.f;
+
+	/** Atordoamento inicial (0..1), como se tivesse acabado de levar o golpe. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano acumulado", meta = (ClampMin = "0", ClampMax = "1"))
+	float Daze = 0.f;
 
 	/** Comeca caido (queda pelo dano acumulado acima). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cenario")

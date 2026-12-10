@@ -40,6 +40,7 @@ void FBushidoScenarioRunner::Apply(const FBushidoScenarioFighter& S, ABushidoFig
 	ASC->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHeadDamageAttribute(), S.HeadDamage);
 	ASC->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetBodyDamageAttribute(), S.BodyDamage);
 	Fighter->SetLegDamage(S.LegLeftDamage, S.LegRightDamage);
+	Fighter->SetDaze(S.Daze);
 	(void)V;
 	(void)Other;
 }
@@ -194,6 +195,8 @@ FBushidoScenarioResult FBushidoScenarioRunner::Evaluate(const FBushidoScenarioEx
 		Seen = FString::Printf(TEXT("quadril a %.0f cm da lona, fase %s"), H, *UEnum::GetValueAsString(F->GetGetUpPhase()));
 		break;
 	}
+	case EBushidoScenarioCheck::DazeBelow: R.bPassed = F->GetDaze() < E.Value; Seen = FString::Printf(TEXT("atordoamento %.2f"), F->GetDaze()); break;
+	case EBushidoScenarioCheck::DazeAbove: R.bPassed = F->GetDaze() > E.Value; Seen = FString::Printf(TEXT("atordoamento %.2f"), F->GetDaze()); break;
 	case EBushidoScenarioCheck::Downed: R.bPassed = F->IsDowned(); break;
 	case EBushidoScenarioCheck::NotDowned: R.bPassed = !F->IsDowned(); break;
 	case EBushidoScenarioCheck::KnockedOut: R.bPassed = F->IsKnockedOut(); break;

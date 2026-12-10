@@ -105,6 +105,15 @@ void UBushidoGA_Strike::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	ABushidoFighter* Fighter = Cast<ABushidoFighter>(GetAvatarActorFromActorInfo());
 	ActiveSpec = GetSpecFor(Fighter);
 	bHasHit = false;
+	if (Fighter)
+	{
+		// Grogue: o golpe sai mais lento (tempos de jogo maiores, animacao mais lenta na mesma proporcao).
+		const float Slow = Fighter->GetStrikeTimeMultiplier();
+		ActiveSpec.ActiveStart *= Slow;
+		ActiveSpec.ActiveEnd *= Slow;
+		ActiveSpec.Recovery *= Slow;
+		ActiveSpec.MontagePlayRate /= Slow;
+	}
 
 	UE_LOG(LogBushido, Log, TEXT("%s: %s (custo %.1f, dano %.1f)"), *GetNameSafe(Fighter), *UEnum::GetValueAsString(StrikeType),
 		ActiveSpec.StaminaCost, ActiveSpec.Damage);

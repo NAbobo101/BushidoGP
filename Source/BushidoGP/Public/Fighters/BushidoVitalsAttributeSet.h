@@ -62,6 +62,11 @@ public:
 	FGameplayAttributeData LegDamage;
 	BUSHIDO_ATTRIBUTE_ACCESSORS(UBushidoVitalsAttributeSet, LegDamage)
 
+	/** Atordoamento de agora (0..1): sobe com golpes na cabeca, clareia em pe. Em 1 as pernas cedem. */
+	UPROPERTY(BlueprintReadOnly, Category = "Dano")
+	FGameplayAttributeData Daze;
+	BUSHIDO_ATTRIBUTE_ACCESSORS(UBushidoVitalsAttributeSet, Daze)
+
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 	virtual void PostGameplayEffectExecute(const struct FGameplayEffectModCallbackData& Data) override;
 

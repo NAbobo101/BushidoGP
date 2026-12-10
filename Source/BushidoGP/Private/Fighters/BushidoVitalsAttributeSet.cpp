@@ -31,6 +31,10 @@ void UBushidoVitalsAttributeSet::PreAttributeChange(const FGameplayAttribute& At
 	{
 		NewValue = FMath::Max(NewValue, 0.f);
 	}
+	else if (Attribute == GetDazeAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.f, 1.f);
+	}
 }
 
 void UBushidoVitalsAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
