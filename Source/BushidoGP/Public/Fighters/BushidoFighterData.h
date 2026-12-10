@@ -103,6 +103,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")
 	FBushidoDazeSettings Chin;
 
+	/** Reacao ao golpe por fisica (a parte atingida estala e volta). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Reacoes")
+	FBushidoFlinchSettings Flinch;
+
 	/** Regras do levantar: fases, tempos e modificadores (cabeca, perna, gas, cordas). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")
 	FBushidoGetUpSettings GetUpRules;

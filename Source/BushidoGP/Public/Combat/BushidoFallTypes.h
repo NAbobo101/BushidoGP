@@ -93,6 +93,49 @@ struct FBushidoFallSettings
 	float GetUpBlendTime = 0.4f;
 };
 
+/** Reacao ao golpe por fisica: a parte atingida vira fisica com musculos fortes e leva um empurrao. */
+USTRUCT(BlueprintType)
+struct FBushidoFlinchSettings
+{
+	GENERATED_BODY()
+
+	/** Desligado ou sem physics asset: usa HitReactMontage. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reacao")
+	bool bPhysicsFlinch = true;
+
+	/** Velocidade (cm/s) dada a parte atingida por ponto de dano. Alta porque a cadeia presa ao tronco absorve ~3/4 (medido). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reacao", meta = (ClampMin = "0"))
+	float SpeedPerDamage = 140.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reacao", meta = (ClampMin = "0"))
+	float MaxSpeed = 2000.f;
+
+	/** Duracao base (s) e extra por ponto de dano. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reacao", meta = (ClampMin = "0.05"))
+	float Duration = 0.3f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reacao", meta = (ClampMin = "0"))
+	float DurationPerDamage = 0.015f;
+
+	/** Musculos que trazem a parte de volta para a pose. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reacao", meta = (ClampMin = "0"))
+	float MuscleStrength = 400.f;
+
+	/** Bloqueado: fracao do empurrao, nos bracos. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reacao", meta = (ClampMin = "0", ClampMax = "1"))
+	float BlockedFraction = 0.35f;
+};
+
+/** Qual parte do corpo reage. */
+enum class EBushidoFlinchPart : uint8
+{
+	Head,
+	Torso,
+	LegLeft,
+	LegRight,
+	Arms
+};
+
 /** Uma forma de levantar. */
 USTRUCT(BlueprintType)
 struct FBushidoGetUpVariant
@@ -152,6 +195,19 @@ struct BUSHIDOGP_API FBushidoFallRules
 
 	/** Indice da variacao de levantar (orientacao exata, senao a reserva), ou INDEX_NONE. */
 	static int32 ChooseGetUp(const TArray<FBushidoGetUpVariant>& Variants, EBushidoBodyOrientation Orientation);
+
+	/** Parte que reage a um golpe: bloqueado -> bracos; senao pela regiao (perna pelo lado do impacto). */
+	static EBushidoFlinchPart FlinchPart(bool bBlocked, bool bHead, bool bLeg, float ImpactSideRight);
+
+	/** Osso a partir do qual a parte vira fisica. */
+	static const TCHAR* FlinchBone(EBushidoFlinchPart Part);
+
+	/** Velocidade (cm/s) e duracao (s) da reacao. */
+	static float FlinchSpeed(float Damage, bool bBlocked, const FBushidoFlinchSettings& S);
+	static float FlinchDuration(float Damage, const FBushidoFlinchSettings& S);
+
+	/** Peso da fisica na reacao (sobe rapido, volta suave). Elapsed/Duration em segundos. */
+	static float FlinchWeight(float Elapsed, float Duration);
 
 	/** Velocidade do levantar: grogue (dano na cabeca alto) levanta mais devagar. HeadDamageFraction 0..1. */
 	static float GetUpPlayRate(float BaseRate, float HeadDamageFraction);

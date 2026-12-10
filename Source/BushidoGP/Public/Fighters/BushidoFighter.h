@@ -116,6 +116,8 @@ public:
 	/** Deterministico: a orientacao vem do plano de queda (frente = de brucos), nao da fisica. */
 	EBushidoBodyOrientation GetDownedOrientation() const;
 	bool IsRagdolling() const { return bRagdoll; }
+	/** Reacao fisica em andamento (parte atingida simulando). */
+	bool IsFlinching() const { return !FlinchBone.IsNone(); }
 
 	/** Recebe um golpe que ja acertou: aplica guarda, dano, perda de stamina e reacao. */
 	FBushidoHitOutcome ReceiveHit(ABushidoFighter* Attacker, const FBushidoStrikeSpec& Spec);
@@ -263,6 +265,17 @@ private:
 	int32 GetUpVariantIndex = INDEX_NONE;
 	double LastHeadHitTime = -1000.0;
 	void ApplyDazeSway();
+	bool StartFlinch(EBushidoFlinchPart Part, const FVector& Push, float Damage, bool bBlocked);
+	void TickFlinch();
+	void EndFlinch();
+	FName FlinchBone;
+	FName FlinchBone2;
+	float FlinchElapsed = 0.f;
+	float FlinchDuration = 0.f;
+	FTimerHandle FlinchTimer;
+	FName FlinchCollisionProfile;
+	FVector FlinchVelocity = FVector::ZeroVector;
+	bool bFlinchImpulsePending = false;
 	double GetUpStartAt = 0.0;
 	static constexpr float FallStep = 1.f / 30.f;
 

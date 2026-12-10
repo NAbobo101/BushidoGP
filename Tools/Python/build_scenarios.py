@@ -195,6 +195,16 @@ def build():
               expect(6.0, 1, "DAZE_BELOW", "clareou abaixo do limiar das pernas", value=0.35)],
              6.5, camera="SIDE")
 
+    # ---------------------------------------------------------------- reacao ao golpe (fisica)
+    scenario("SC_Reacao_Golpes", "Reacao fisica a cada golpe",
+             "A acerta direto (cabeca), chute no corpo, chute baixo e um jab bloqueado: cada parte reage do seu jeito.",
+             fighter(DATA_A, -45), fighter(DATA_B, 45),
+             [step(0.2, 0, "BUTTON", "CROSS"), step(1.4, 0, "BUTTON", "BODY_KICK"), step(2.8, 0, "BUTTON", "LEG_KICK"),
+              step(4.0, 1, "GUARD_HIGH"), step(4.2, 0, "BUTTON", "JAB"), step(5.0, 1, "GUARD_OFF")],
+             [expect(1.2, 1, "HEALTH_BELOW", "direto acertou", value=100.0),
+              expect(5.3, 1, "NOT_DOWNED", "continua em pe depois das reacoes")],
+             5.5, camera="SIDE")
+
     # ---------------------------------------------------------------- em pe
     scenario("SC_Combo_Buffer", "Jab + direto pelo buffer",
              "A aperta jab e, antes de terminar, o direto: o direto sai pelo buffer.",

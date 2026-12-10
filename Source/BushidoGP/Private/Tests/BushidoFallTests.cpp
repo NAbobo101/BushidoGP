@@ -161,4 +161,60 @@ bool FBushidoFallPhysicsTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBushidoFlinchRulesTest, "Bushido.Flinch.Rules", BushidoTest::Flags)
+bool FBushidoFlinchRulesTest::RunTest(const FString&)
+{
+	using P = EBushidoFlinchPart;
+	TestTrue(TEXT("Bloqueado: bracos"), FBushidoFallRules::FlinchPart(true, true, false, 0.f) == P::Arms);
+	TestTrue(TEXT("Cabeca"), FBushidoFallRules::FlinchPart(false, true, false, 0.f) == P::Head);
+	TestTrue(TEXT("Corpo"), FBushidoFallRules::FlinchPart(false, false, false, 0.f) == P::Torso);
+	TestTrue(TEXT("Perna pelo lado do impacto"), FBushidoFallRules::FlinchPart(false, false, true, -5.f) == P::LegLeft && FBushidoFallRules::FlinchPart(false, false, true, 5.f) == P::LegRight);
+	const FBushidoFlinchSettings S;
+	TestTrue(TEXT("Golpe forte empurra mais"), FBushidoFallRules::FlinchSpeed(18.f, false, S) > FBushidoFallRules::FlinchSpeed(5.f, false, S));
+	TestTrue(TEXT("Bloqueado empurra menos"), FBushidoFallRules::FlinchSpeed(10.f, true, S) < FBushidoFallRules::FlinchSpeed(10.f, false, S));
+	TestTrue(TEXT("Tem teto"), FBushidoFallRules::FlinchSpeed(1000.f, false, S) <= S.MaxSpeed);
+	TestTrue(TEXT("Peso sobe rapido"), FBushidoFallRules::FlinchWeight(0.05f, 0.4f) > 0.9f);
+	TestTrue(TEXT("Peso volta a zero"), FBushidoFallRules::FlinchWeight(0.4f, 0.4f) == 0.f && FBushidoFallRules::FlinchWeight(0.3f, 0.4f) < 0.3f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBushidoFlinchWorldTest, "Bushido.Content.PhysicsFlinch", BushidoTest::Flags)
+bool FBushidoFlinchWorldTest::RunTest(const FString&)
+{
+	UBushidoFighterData* DataA = LoadObject<UBushidoFighterData>(nullptr, TEXT("/Game/Bushido/Data/DA_Fighter_Greybox.DA_Fighter_Greybox"));
+	UBushidoFighterData* DataB = LoadObject<UBushidoFighterData>(nullptr, TEXT("/Game/Bushido/Data/DA_Fighter_Opponent.DA_Fighter_Opponent"));
+	if (!TestNotNull(TEXT("DataAssets"), DataA) || !TestNotNull(TEXT("DataAssets"), DataB))
+	{
+		return false;
+	}
+	BushidoTest::FArena Arena(90.f, DataA, DataB, true);
+	Arena.Tick(0.3f);
+	const USkeletalMeshComponent* Mesh = Arena.B->GetMesh();
+	auto HeadDir = [Mesh]() { return (Mesh->GetSocketLocation(TEXT("head")) - Mesh->GetSocketLocation(TEXT("spine_03"))).GetSafeNormal(); };
+	const FVector Push = (Arena.B->GetActorLocation() - Arena.A->GetActorLocation()).GetSafeNormal2D();
+
+	const FVector Before = HeadDir();
+	Arena.A->TryStrike(EBushidoStrikeType::Cross);
+	float MaxAngle = 0.f;
+	float MaxAlongPush = -1.f;
+	bool bFlinched = false;
+	for (float T = 0.f; T < 0.6f; T += 1.f / 60.f)
+	{
+		Arena.Tick(1.f / 60.f);
+		bFlinched |= Arena.B->IsFlinching();
+		const FVector Now = HeadDir();
+		MaxAngle = FMath::Max(MaxAngle, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Now, Before), -1.f, 1.f))));
+		MaxAlongPush = FMath::Max(MaxAlongPush, FVector::DotProduct(Now - Before, Push));
+	}
+	Arena.Tick(0.8f);
+	const float After = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(HeadDir(), Before), -1.f, 1.f)));
+	AddInfo(FString::Printf(TEXT("direto: cabeca girou ate %.1f graus (para tras %.2f); depois de 1,4 s esta a %.1f graus da pose inicial"), MaxAngle, MaxAlongPush, After));
+	TestTrue(TEXT("Reacao fisica disparou"), bFlinched);
+	TestTrue(TEXT("A cabeca estalou (mais de 8 graus)"), MaxAngle > 8.f);
+	TestTrue(TEXT("Estalou na direcao do golpe"), MaxAlongPush > 0.05f);
+	TestFalse(TEXT("A reacao terminou"), Arena.B->IsFlinching());
+	TestTrue(TEXT("A cabeca voltou (menos de 6 graus da pose)"), After < 6.f);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
