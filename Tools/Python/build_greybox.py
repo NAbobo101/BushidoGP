@@ -1,4 +1,4 @@
-"""Monta o greybox do BUSHIDO GP dentro do editor (API completa `unreal`).
+﻿"""Monta o greybox do BUSHIDO GP dentro do editor (API completa `unreal`).
 
 Rodar com o editor FECHADO:
   UnrealEditor.exe F:/BushidoGP/BushidoGP.uproject -ExecutePythonScript="F:/BushidoGP/Tools/Python/build_greybox.py"
@@ -10,6 +10,7 @@ O script cria/atualiza (idempotente):
 e grava um relatorio em Saved/BushidoGreybox.json (inclui esqueleto de cada pacote de animacao).
 """
 import json
+import math
 import os
 import traceback
 
@@ -223,14 +224,30 @@ def build_map(mats):
     top = 120.0
 
     mesh_actor("Piso_Arena", cube, (0, 0, -5), (60, 60, 0.1), mats["floor"], folder="Arena")
-    mesh_actor("Plataforma", cube, (0, 0, top / 2.0), (plat / 100.0, plat / 100.0, top / 100.0), mats["apron"])
-    mesh_actor("Lona", cube, (0, 0, top + 0.5), (plat / 100.0, plat / 100.0, 0.01), mats["canvas"])
 
-    post_h = 150.0  # poste passa ~15 cm da corda mais alta
+    # Pecas do ringue modeladas no Blender (Tools/Blender/build_ring.py + import_ring.py); sem elas, cubos de greybox.
+    ring = {n: (EAL.load_asset(f"/Game/Bushido/Ring/{n}") if EAL.does_asset_exist(f"/Game/Bushido/Ring/{n}") else None)
+            for n in ("SM_Ring_Platform", "SM_Ring_Canvas", "SM_Ring_Post", "SM_Ring_CornerPad", "SM_Ring_Steps")}
     corners = [(half, half, "pad_red"), (-half, -half, "pad_blue"), (half, -half, "post"), (-half, half, "post")]
-    for i, (x, y, pad) in enumerate(corners):
-        mesh_actor(f"Poste_{i+1}", cyl, (x, y, top + post_h / 2.0), (0.14, 0.14, post_h / 100.0), mats["post"])
-        mesh_actor(f"Protetor_{i+1}", cube, (x * 0.985, y * 0.985, top + 76.0), (0.3, 0.3, 1.32), mats[pad])
+    if ring["SM_Ring_Platform"] and ring["SM_Ring_Post"]:
+        mesh_actor("Plataforma", ring["SM_Ring_Platform"], (0, 0, 0), (1, 1, 1), mats["apron"])
+        mesh_actor("Lona", ring["SM_Ring_Canvas"], (0, 0, 0), (1, 1, 1), mats["canvas"])
+        for i, (x, y, pad) in enumerate(corners):
+            yaw = math.degrees(math.atan2(-y, -x)) + 135.0  # olhais (diagonal -1,-1 no modelo) virados para o centro
+            mesh_actor(f"Poste_{i+1}", ring["SM_Ring_Post"], (x, y, top), (1, 1, 1), mats["post"], rot=(0, 0, yaw))
+            mesh_actor(f"Protetor_{i+1}", ring["SM_Ring_CornerPad"], (x * 0.975, y * 0.975, top), (1, 1, 1), mats[pad], rot=(0, 0, yaw))
+        if ring["SM_Ring_Steps"]:
+            mesh_actor("Escada_1", ring["SM_Ring_Steps"], (plat / 2 - 60.0, -plat / 2, 0), (1, 1, 1), mats["post"])
+            mesh_actor("Escada_2", ring["SM_Ring_Steps"], (-plat / 2 + 60.0, plat / 2, 0), (1, 1, 1), mats["post"], rot=(0, 0, 180))
+        step("ringue: pecas do Blender")
+    else:
+        mesh_actor("Plataforma", cube, (0, 0, top / 2.0), (plat / 100.0, plat / 100.0, top / 100.0), mats["apron"])
+        mesh_actor("Lona", cube, (0, 0, top + 0.5), (plat / 100.0, plat / 100.0, 0.01), mats["canvas"])
+        post_h = 150.0  # poste passa ~15 cm da corda mais alta
+        for i, (x, y, pad) in enumerate(corners):
+            mesh_actor(f"Poste_{i+1}", cyl, (x, y, top + post_h / 2.0), (0.14, 0.14, post_h / 100.0), mats["post"])
+            mesh_actor(f"Protetor_{i+1}", cube, (x * 0.985, y * 0.985, top + 76.0), (0.3, 0.3, 1.32), mats[pad])
+        step("ringue: cubos de greybox (rode build_ring.py + import_ring.py)")
 
     # 5 cordas: ator C++ sem colisao que cede onde o lutador encosta (o limite e a regra das cordas no lutador).
     heights = [20.0, 48.75, 77.5, 106.25, 135.0]
