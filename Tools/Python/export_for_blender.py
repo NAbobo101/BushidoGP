@@ -6,7 +6,11 @@ import unreal
 
 OUT = "F:/BushidoGP/Art/Anims"
 MC = "/Game/Bushido/Animations/Retargeted/MotifectCombat"
-ANIMS = [f"{MC}/front_kick_Anim", f"{MC}/roundhouse_kick_right_Anim", f"{MC}/side_kick_right_Anim"]
+MO = "/Game/Bushido/Animations/Retargeted/Motifect"
+ANIMS = [f"{MC}/front_kick_Anim", f"{MC}/roundhouse_kick_right_Anim", f"{MC}/side_kick_right_Anim",
+         # bases do laboratorio de golpes (Tools/Blender/strike_lab.py)
+         "/Game/UAF_H2HCombat/Animations/H2HCombo/LeftHand/AS_Jab-L", "/Game/UAF_H2HCombat/Animations/H2HCombo/RightHand/AS_Cross-R",
+         f"{MO}/muay_thai_body_kick_Anim", f"{MC}/knee_strike_Anim", f"{MO}/tkd_axe_kick_Anim"]
 REPORT = unreal.Paths.project_saved_dir() + "BushidoExportBlender.json"
 report = {"exported": [], "errors": []}
 for path in ANIMS:

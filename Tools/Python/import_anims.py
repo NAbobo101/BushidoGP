@@ -13,6 +13,12 @@ ANIMS = {  # arquivo (sem .fbx) -> nome do asset
     "kick_teep": "AS_Kick_Teep",
     "kick_oblique": "AS_Kick_Oblique",
 }
+# versoes corrigidas pelo laboratorio de golpes (Tools/Blender/strike_lab.py): lab_AM_X.fbx -> AS_Lab_X
+import glob as _glob
+import os as _os
+for _f in sorted(_glob.glob("F:/BushidoGP/Art/Anims/lab_AM_*.fbx")):
+    _src = _os.path.splitext(_os.path.basename(_f))[0]
+    ANIMS[_src] = "AS_Lab_" + _src[len("lab_AM_"):]
 REPORT = unreal.Paths.project_saved_dir() + "BushidoAnimImport.json"
 
 report = {"imported": [], "errors": []}
