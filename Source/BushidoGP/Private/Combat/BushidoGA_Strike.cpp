@@ -34,6 +34,7 @@ UBushidoGA_Strike::UBushidoGA_Strike()
 {
 	ActivationBlockedTags.AddTag(BushidoTags::State_Stunned);
 	ActivationBlockedTags.AddTag(BushidoTags::State_KnockedOut);
+	ActivationBlockedTags.AddTag(BushidoTags::State_GetUp_Rising);
 	// Um golpe por vez (tags nativas, sem busca por nome durante o carregamento do modulo).
 	for (const FGameplayTag& Tag : { FGameplayTag(BushidoTags::Ability_Strike_Punch_Jab), FGameplayTag(BushidoTags::Ability_Strike_Punch_Cross),
 		FGameplayTag(BushidoTags::Ability_Strike_Kick_Body), FGameplayTag(BushidoTags::Ability_Strike_Kick_Leg), FGameplayTag(BushidoTags::Ability_Strike_Knee),
@@ -75,8 +76,8 @@ bool UBushidoGA_Strike::CanActivateAbility(const FGameplayAbilitySpecHandle Hand
 	}
 	const FBushidoStrikeSpec Spec = GetSpecFor(Fighter);
 
-	// Caido: so a pedalada. Em pe: tudo menos a pedalada.
-	if (Spec.bOnlyWhileDowned != Fighter->IsDowned())
+	// Caido: so a pedalada (e so deitado ou sentado na base). Em pe: tudo menos a pedalada.
+	if (Spec.bOnlyWhileDowned != Fighter->IsDowned() || (Spec.bOnlyWhileDowned && !Fighter->CanUpkickNow()))
 	{
 		return false;
 	}

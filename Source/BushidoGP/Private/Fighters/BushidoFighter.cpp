@@ -21,6 +21,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Fighters/BushidoFighterData.h"
 #include "Fighters/BushidoVitalsAttributeSet.h"
+#include "Match/BushidoGameMode.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -197,6 +198,7 @@ void ABushidoFighter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		World->GetTimerManager().ClearTimer(GetUpTimer);
 		World->GetTimerManager().ClearTimer(FallTimer);
 		World->GetTimerManager().ClearTimer(GetUpBlendTimer);
+		World->GetTimerManager().ClearTimer(GetUpPhaseTimer);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -448,6 +450,7 @@ void ABushidoFighter::EnterDownedWithProfile(const FBushidoDamageProfile& Profil
 		return;
 	}
 	const UBushidoFighterData* Data = GetDataOrDefault();
+	ResetGetUp();
 	AbilitySystem->CancelAllAbilities();
 	SetLooseTag(BushidoTags::State_Guard_High, false);
 	SetLooseTag(BushidoTags::State_Guard_Low, false);
@@ -481,54 +484,117 @@ void ABushidoFighter::EnterDownedWithProfile(const FBushidoDamageProfile& Profil
 	UE_LOG(LogBushido, Log, TEXT("%s: KNOCKDOWN (reserva %.0f)"), *GetName(), Vitals->GetHealth());
 }
 
+EBushidoBodyOrientation ABushidoFighter::GetDownedOrientation() const
+{
+	return FallPlan.LocalDirection.X > 0.3f ? EBushidoBodyOrientation::FaceDown : EBushidoBodyOrientation::FaceUp;
+}
+
 void ABushidoFighter::GetUp()
 {
-	if (!IsDowned() || IsKnockedOut())
+	if (!IsDowned() || IsKnockedOut() || GetUpPhase != EBushidoGetUpPhase::None)
 	{
 		return;
 	}
 	const UBushidoFighterData* Data = GetDataOrDefault();
-	SetLooseTag(BushidoTags::State_Ground_Downed, false);
-	SetLooseTag(BushidoTags::State_Standing, true);
 	const float Recovered = FMath::Max(Vitals->GetHealth(), Vitals->GetMaxHealth() * Data->GetUpHealthFraction);
 	AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHealthAttribute(), Recovered);
-	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
-	StopAnimMontage();
 
-	// Levanta de onde o corpo esta: corpo de referencia (regra) e, com fisica, a pose real decide a variacao.
-	EBushidoBodyOrientation Orientation = EBushidoBodyOrientation::FaceUp;
-	FVector Pelvis = GetBodyLocation();
-	USkeletalMeshComponent* MeshComp = GetMesh();
-	if (bRagdoll && MeshComp)
+	// Plano deterministico do levantar a partir do estado do lutador.
+	const float MaxHealth = FMath::Max(Vitals->GetMaxHealth(), 1.f);
+	FBushidoGetUpInput In;
+	In.Orientation = GetDownedOrientation();
+	In.Groggy = Vitals->GetHeadDamage() / MaxHealth;
+	In.LegLeft = LegDamageLeft / MaxHealth;
+	In.LegRight = LegDamageRight / MaxHealth;
+	In.Stamina = Vitals->GetMaxStamina() > 0.f ? Vitals->GetStamina() / Vitals->GetMaxStamina() : 1.f;
+	if (const ABushidoGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<ABushidoGameMode>() : nullptr)
 	{
-		Pelvis = MeshComp->GetSocketLocation(TEXT("pelvis"));
-		Orientation = FBushidoFallRules::Orientation(Pelvis, MeshComp->GetSocketLocation(TEXT("head")),
-			MeshComp->GetSocketLocation(TEXT("thigh_l")), MeshComp->GetSocketLocation(TEXT("thigh_r")));
+		In.DistanceToRopes = GM->DistanceToRopes(GetBodyLocation());
 	}
+	GetUpPlan = FBushidoGetUpRules::Plan(In, Data->GetUpRules);
+
+	// Levanta de onde o corpo de referencia esta (regra), nao de onde a fisica deixou.
+	StopAnimMontage();
+	const FVector Pelvis = GetBodyLocation();
 	SetActorLocation(FVector(Pelvis.X, Pelvis.Y, GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
 
-	const float Groggy = Vitals->GetMaxHealth() > 0.f ? Vitals->GetHeadDamage() / Vitals->GetMaxHealth() : 0.f;
-	const int32 Variant = FBushidoFallRules::ChooseGetUp(Data->GetUpVariants, Orientation);
-	if (Data->GetUpVariants.IsValidIndex(Variant))
+	// Visual: a animacao de levantar e esticada para durar ate o fim da subida (Rising).
+	const float UntilStanding = GetUpPlan.TotalTime() - (GetUpPlan.Steps.Num() ? GetUpPlan.Steps.Last().Duration : 0.f);
+	const int32 Variant = FBushidoFallRules::ChooseGetUp(Data->GetUpVariants, In.Orientation);
+	const TSoftObjectPtr<UAnimMontage>& Montage = Data->GetUpVariants.IsValidIndex(Variant) ? Data->GetUpVariants[Variant].Montage : Data->GetUpMontage;
+	const float StartTime = Data->GetUpVariants.IsValidIndex(Variant) ? Data->GetUpVariants[Variant].StartTime : 0.f;
+	if (const UAnimMontage* Loaded = Montage.LoadSynchronous(); Loaded && UntilStanding > 0.f)
 	{
-		const FBushidoGetUpVariant& V = Data->GetUpVariants[Variant];
-		PlayReaction(V.Montage, FBushidoFallRules::GetUpPlayRate(V.PlayRate, Groggy), V.StartTime);
+		PlayReaction(Montage, FMath::Max((Loaded->GetPlayLength() - StartTime) / UntilStanding, 0.1f), StartTime);
 	}
-	else
-	{
-		PlayReaction(Data->GetUpMontage, FBushidoFallRules::GetUpPlayRate(1.f, Groggy));
-	}
-
 	if (bRagdoll && GetWorld())
 	{
-		// Fisica -> animacao por peso, para nao "teleportar" a pose.
 		GetWorld()->GetTimerManager().ClearTimer(FallTimer);
 		GetUpBlendElapsed = 0.f;
 		GetWorld()->GetTimerManager().SetTimer(GetUpBlendTimer, this, &ABushidoFighter::TickGetUpBlend, FallStep, true);
 	}
-	UE_LOG(LogBushido, Log, TEXT("%s: levantou (consciencia %.0f, %s, variacao %d)"), *GetName(), Recovered,
-		Orientation == EBushidoBodyOrientation::FaceUp ? TEXT("de costas") : TEXT("de brucos"), Variant);
+
+	UE_LOG(LogBushido, Log, TEXT("%s: levantando (%s, %d fases, %.1f s, apoio %s%s, consciencia %.0f)"), *GetName(),
+		*UEnum::GetValueAsString(GetUpPlan.Style), GetUpPlan.Steps.Num(), GetUpPlan.TotalTime(),
+		GetUpPlan.SupportSide > 0 ? TEXT("direita") : TEXT("esquerda"), GetUpPlan.bStumbles ? TEXT(", tropeca") : TEXT(""), Recovered);
+	EnterGetUpStep(0);
+}
+
+void ABushidoFighter::EnterGetUpStep(int32 Index)
+{
+	if (!GetUpPlan.Steps.IsValidIndex(Index))
+	{
+		ResetGetUp();
+		RefreshMoveSpeed();
+		UE_LOG(LogBushido, Log, TEXT("%s: firme de novo"), *GetName());
+		return;
+	}
+	GetUpStep = Index;
+	GetUpPhase = GetUpPlan.Steps[Index].Phase;
+	const bool bOnGround = FBushidoGetUpRules::CountsAsDowned(GetUpPhase);
+
+	SetLooseTag(BushidoTags::State_Ground_Downed, bOnGround);
+	SetLooseTag(BushidoTags::State_TurtlePosition, bOnGround && GetUpPlan.Style == EBushidoGetUpStyle::Turtle && GetUpPhase == EBushidoGetUpPhase::Base);
+	SetLooseTag(BushidoTags::State_GetUp_Rising, GetUpPhase == EBushidoGetUpPhase::Rising);
+	SetLooseTag(BushidoTags::State_GetUp_Unsteady, GetUpPhase == EBushidoGetUpPhase::Unsteady);
+	SetLooseTag(BushidoTags::State_Standing, GetUpPhase == EBushidoGetUpPhase::Unsteady);
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, bOnGround ? ECR_Ignore : ECR_Block);
+	if (GetUpPhase == EBushidoGetUpPhase::Unsteady)
+	{
+		GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	}
+	else
+	{
+		GetCharacterMovement()->DisableMovement();
+	}
+	RefreshMoveSpeed();
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(GetUpPhaseTimer, this, &ABushidoFighter::AdvanceGetUp, FMath::Max(GetUpPlan.Steps[Index].Duration, 0.01f), false);
+	}
+}
+
+void ABushidoFighter::AdvanceGetUp()
+{
+	if (IsKnockedOut())
+	{
+		return;
+	}
+	EnterGetUpStep(GetUpStep + 1);
+}
+
+void ABushidoFighter::ResetGetUp()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(GetUpPhaseTimer);
+	}
+	GetUpPhase = EBushidoGetUpPhase::None;
+	GetUpStep = INDEX_NONE;
+	SetLooseTag(BushidoTags::State_GetUp_Rising, false);
+	SetLooseTag(BushidoTags::State_GetUp_Unsteady, false);
+	SetLooseTag(BushidoTags::State_TurtlePosition, false);
 }
 
 void ABushidoFighter::PlayReaction(const TSoftObjectPtr<UAnimMontage>& Montage, float PlayRate, float StartTime)
@@ -574,9 +640,18 @@ float ABushidoFighter::GetHurtGap(const FVector& Point, float Radius) const
 {
 	if (IsDowned())
 	{
+		const FBushidoFallSettings& Fall = GetDataOrDefault()->Fall;
+		if (GetUpPhase == EBushidoGetUpPhase::Base)
+		{
+			// Sentado na base / ajoelhado: tronco de pe, baixo (ate ~1 m da lona).
+			const FVector Base = GetActorLocation();
+			const float Canvas = Base.Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+			return FBushidoFallRules::SphereSegmentGap(Point, Radius, FVector(Base.X, Base.Y, Canvas + Fall.BodyHeight),
+				FVector(Base.X, Base.Y, Canvas + 100.f), Fall.BodyRadius);
+		}
 		FVector Feet, Head;
 		GetDownedBody(Feet, Head);
-		return FBushidoFallRules::SphereSegmentGap(Point, Radius, Feet, Head, GetDataOrDefault()->Fall.BodyRadius);
+		return FBushidoFallRules::SphereSegmentGap(Point, Radius, Feet, Head, Fall.BodyRadius);
 	}
 	const UCapsuleComponent* Capsule = GetCapsuleComponent();
 	return FBushidoCombatRules::SphereCapsuleGap(Point, Radius, GetActorLocation(), Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
@@ -749,12 +824,14 @@ bool ABushidoFighter::TryStrike(EBushidoStrikeType Type)
 void ABushidoFighter::RefreshMoveSpeed()
 {
 	const UBushidoFighterData* Data = GetDataOrDefault();
-	GetCharacterMovement()->MaxWalkSpeed = Data->WalkSpeed * (IsGuarding() ? Data->GuardWalkSpeedMultiplier : 1.f);
+	const bool bUnsteady = AbilitySystem && AbilitySystem->HasMatchingGameplayTag(BushidoTags::State_GetUp_Unsteady);
+	GetCharacterMovement()->MaxWalkSpeed = Data->WalkSpeed * (IsGuarding() ? Data->GuardWalkSpeedMultiplier : 1.f)
+		* (bUnsteady ? Data->GetUpRules.UnsteadySpeed : 1.f);
 }
 
 void ABushidoFighter::SetGuardTag(const FGameplayTag& Tag, bool bEnabled)
 {
-	if (IsDowned() && bEnabled)
+	if ((IsDowned() || GetUpPhase == EBushidoGetUpPhase::Rising) && bEnabled)
 	{
 		return;
 	}
@@ -815,7 +892,7 @@ void ABushidoFighter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 
 void ABushidoFighter::Input_Move(const FInputActionValue& Value)
 {
-	if (IsDowned())
+	if (IsDowned() || GetUpPhase == EBushidoGetUpPhase::Rising)
 	{
 		return;
 	}

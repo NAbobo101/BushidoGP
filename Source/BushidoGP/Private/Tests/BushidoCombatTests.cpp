@@ -158,7 +158,9 @@ bool FBushidoWorldGetUpTest::RunTest(const FString&)
 	Arena.Tick(4.2f);
 	AddInfo(FString::Printf(TEXT("tempo do mundo avancou %.2f s; stamina de A %.1f"), Arena.World->GetTimeSeconds() - T0, BushidoTest::FArena::Stamina(Arena.A)));
 	TestTrue(TEXT("Timers rodam (stamina recuperou)"), BushidoTest::FArena::Stamina(Arena.A) > 50.f);
-	TestFalse(TEXT("Levanta depois de 4 s"), Arena.B->IsDowned());
+	TestTrue(TEXT("Depois de 4 s comeca a levantar"), Arena.B->GetGetUpPhase() != EBushidoGetUpPhase::None);
+	Arena.Tick(Arena.B->GetGetUpPlan().TimeOnGround());
+	TestFalse(TEXT("Saiu do chao no tempo do plano"), Arena.B->IsDowned());
 	TestEqual(TEXT("Volta com 35% de consciencia"), BushidoTest::FArena::Health(Arena.B), 35.f);
 	return true;
 }

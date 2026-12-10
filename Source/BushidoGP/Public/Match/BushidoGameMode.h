@@ -38,6 +38,22 @@ protected:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido", meta = (ClampMin = "0"))
 	float RestartDelay = 6.f;
 
+	/** Centro do ringue e meia-largura entre as cordas (cm): 6x6 m -> 300. Usado pelo levantar nas cordas. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Ringue")
+	FVector RingCenter = FVector::ZeroVector;
+
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Ringue", meta = (ClampMin = "100"))
+	float RingInnerHalfSize = 300.f;
+
+public:
+	/** Distancia (cm, no plano) ate a corda mais proxima; negativa fora do ringue. */
+	float DistanceToRopes(const FVector& Location) const
+	{
+		const FVector D = Location - RingCenter;
+		return RingInnerHalfSize - FMath::Max(FMath::Abs(D.X), FMath::Abs(D.Y));
+	}
+
+protected:
 	/** Gera um oponente parado (sem IA ainda) para treino no greybox. */
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido")
 	bool bSpawnTrainingOpponent = true;

@@ -7,6 +7,7 @@
 #include "Combat/BushidoCombatTypes.h"
 #include "Input/BushidoInputTypes.h"
 #include "Combat/BushidoFallTypes.h"
+#include "Combat/BushidoGetUpTypes.h"
 #include "BushidoFighter.generated.h"
 
 class UAbilitySystemComponent;
@@ -90,6 +91,11 @@ public:
 	void EnterDownedWithProfile(const FBushidoDamageProfile& Profile);
 
 	const FBushidoFallPlan& GetFallPlan() const { return FallPlan; }
+	const FBushidoGetUpPlan& GetGetUpPlan() const { return GetUpPlan; }
+	EBushidoGetUpPhase GetGetUpPhase() const { return GetUpPhase; }
+	bool CanUpkickNow() const { return IsDowned() && FBushidoGetUpRules::CanUpkick(GetUpPhase, GetUpPlan.Style); }
+	/** Deterministico: a orientacao vem do plano de queda (frente = de brucos), nao da fisica. */
+	EBushidoBodyOrientation GetDownedOrientation() const;
 	bool IsRagdolling() const { return bRagdoll; }
 
 	/** Recebe um golpe que ja acertou: aplica guarda, dano, perda de stamina e reacao. */
@@ -189,6 +195,9 @@ private:
 	void TickPhysicsFall();
 	void TickGetUpBlend();
 	void EndPhysics();
+	void EnterGetUpStep(int32 Index);
+	void AdvanceGetUp();
+	void ResetGetUp();
 
 	void SetGuardTag(const FGameplayTag& Tag, bool bEnabled);
 	void SetLooseTag(const FGameplayTag& Tag, bool bEnabled);
@@ -215,6 +224,12 @@ private:
 	FTimerHandle FallTimer;
 	FTimerHandle GetUpBlendTimer;
 	bool bRagdoll = false;
+
+	// Levantar por regras
+	FBushidoGetUpPlan GetUpPlan;
+	EBushidoGetUpPhase GetUpPhase = EBushidoGetUpPhase::None;
+	int32 GetUpStep = INDEX_NONE;
+	FTimerHandle GetUpPhaseTimer;
 	static constexpr float FallStep = 1.f / 30.f;
 
 	/** Passo fixo da recuperacao de stamina (determinismo para o rollback futuro). */

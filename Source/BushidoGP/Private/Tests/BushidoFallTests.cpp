@@ -152,8 +152,8 @@ bool FBushidoFallPhysicsTest::RunTest(const FString&)
 		}
 
 		// Levanta: fisica sai e a malha volta para a capsula.
-		Arena.Tick(Data->DownedDuration);
-		Arena.Tick(Data->Fall.GetUpBlendTime + 0.3f);
+		Arena.Tick(Data->DownedDuration + 0.05f);
+		Arena.Tick(FMath::Max(F->GetGetUpPlan().TotalTime(), Data->Fall.GetUpBlendTime) + 0.3f);
 		TestFalse(FString::Printf(TEXT("%s: levantou"), Case.Name), F->IsDowned());
 		TestFalse(FString::Printf(TEXT("%s: saiu da fisica"), Case.Name), F->IsRagdolling());
 		TestTrue(FString::Printf(TEXT("%s: malha presa a capsula de novo"), Case.Name), Mesh->GetAttachParent() == F->GetCapsuleComponent());
