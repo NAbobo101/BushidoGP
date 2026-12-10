@@ -20,6 +20,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bushido|Custo", meta = (ClampMin = "0"))
 	float StaminaCost = 0.f;
 
+	/** Custo efetivo (subclasses podem ler do FighterData). */
+	virtual float GetStaminaCost(const FGameplayAbilityActorInfo* ActorInfo) const { return StaminaCost; }
+
 	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 		FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 	virtual void ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,

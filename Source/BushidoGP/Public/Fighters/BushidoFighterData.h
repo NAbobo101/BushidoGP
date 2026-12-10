@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Combat/BushidoCombatTypes.h"
 #include "BushidoFighterData.generated.h"
 
 class UBushidoGameplayAbility;
@@ -9,6 +10,8 @@ class UGameplayEffect;
 class USkeletalMesh;
 class UAnimInstance;
 class UAnimMontage;
+class UBlendSpace;
+class UIKRetargeter;
 
 /** Dados de balanceamento de um lutador (arquetipo). Nada de numero de luta hardcoded no C++. */
 UCLASS(BlueprintType)
@@ -33,9 +36,76 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Visual")
 	FRotator MeshRotation = FRotator(0.f, -90.f, 0.f);
 
-	/** Montagem do golpe basico (jab) usada pelo UBushidoGA_Strike quando a ability nao define uma. */
+	/** Blendspace de locomocao em guarda (eixos: Direcao -180..180, Velocidade 0..600). Usado quando AnimClass esta vazio. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Visual")
+	TSoftObjectPtr<UBlendSpace> LocomotionBlendSpace;
+
+	/** MetaHuman: se Body estiver definido, a malha do Manny vira esqueleto invisivel e o MetaHuman copia a pose por retarget. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Visual|MetaHuman")
+	TSoftObjectPtr<USkeletalMesh> MetaHumanBody;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Visual|MetaHuman")
+	TSoftObjectPtr<USkeletalMesh> MetaHumanFace;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Visual|MetaHuman")
+	TSoftObjectPtr<UIKRetargeter> MetaHumanRetargeter;
+
+	/** Montagens dos golpes (no esqueleto do Manny). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
 	TSoftObjectPtr<UAnimMontage> JabMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TSoftObjectPtr<UAnimMontage> CrossMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TSoftObjectPtr<UAnimMontage> BodyKickMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TSoftObjectPtr<UAnimMontage> LegKickMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TSoftObjectPtr<UAnimMontage> KneeMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TSoftObjectPtr<UAnimMontage> SoccerKickMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TSoftObjectPtr<UAnimMontage> StompMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TSoftObjectPtr<UAnimMontage> UpkickMontage;
+
+	/** Substitui o frame data padrao (C++) de um golpe. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TMap<EBushidoStrikeType, FBushidoStrikeSpec> StrikeOverrides;
+
+	/** Reacoes. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Reacoes")
+	TSoftObjectPtr<UAnimMontage> HitReactMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Reacoes")
+	TSoftObjectPtr<UAnimMontage> KnockdownMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Reacoes")
+	TSoftObjectPtr<UAnimMontage> GetUpMontage;
+
+	/** Segundos no chao depois de um knockdown antes de levantar. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "0"))
+	float DownedDuration = 4.f;
+
+	/** Fracao da consciencia que sobra ao cair: e o que os golpes no chao (tiro de meta, pisao) precisam tirar para o nocaute. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "0", ClampMax = "1"))
+	float DownedHealthFraction = 0.2f;
+
+	/** Fracao da consciencia (Health) recuperada ao levantar. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "0", ClampMax = "1"))
+	float GetUpHealthFraction = 0.35f;
+
+	const TSoftObjectPtr<UAnimMontage>& GetStrikeMontage(EBushidoStrikeType Type) const
+	{
+		switch (Type)
+		{
+		case EBushidoStrikeType::Cross: return CrossMontage;
+		case EBushidoStrikeType::BodyKick: return BodyKickMontage;
+		case EBushidoStrikeType::LegKick: return LegKickMontage;
+		case EBushidoStrikeType::Knee: return KneeMontage;
+		case EBushidoStrikeType::SoccerKick: return SoccerKickMontage;
+		case EBushidoStrikeType::Stomp: return StompMontage;
+		case EBushidoStrikeType::Upkick: return UpkickMontage;
+		default: return JabMontage;
+		}
+	}
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Vitais", meta = (ClampMin = "1"))
 	float MaxHealth = 100.f;

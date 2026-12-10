@@ -34,11 +34,18 @@ protected:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido")
 	TSoftObjectPtr<UBushidoFighterData> OpponentFighterData;
 
+	/** Segundos entre o nocaute e o reinicio da luta. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido", meta = (ClampMin = "0"))
+	float RestartDelay = 6.f;
+
 	/** Gera um oponente parado (sem IA ainda) para treino no greybox. */
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido")
 	bool bSpawnTrainingOpponent = true;
 
 private:
 	UClass* ResolveFighterClass() const;
+	void HandleKnockout(ABushidoFighter* Loser);
+
+	FTimerHandle RestartTimer;
 	ABushidoFighter* SpawnOpponentFor(ABushidoFighter* PlayerFighter);
 };

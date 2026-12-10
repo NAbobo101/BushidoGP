@@ -44,6 +44,24 @@ public:
 	FGameplayAttributeData StaminaRegenRate;
 	BUSHIDO_ATTRIBUTE_ACCESSORS(UBushidoVitalsAttributeSet, StaminaRegenRate)
 
+	/** Meta-atributo: dano recebido neste efeito. Convertido em perda de Health + dano por regiao. */
+	UPROPERTY(BlueprintReadOnly, Category = "Dano")
+	FGameplayAttributeData IncomingDamage;
+	BUSHIDO_ATTRIBUTE_ACCESSORS(UBushidoVitalsAttributeSet, IncomingDamage)
+
+	/** Dano acumulado por regiao (persistente no Grand Prix na Fase 4). */
+	UPROPERTY(BlueprintReadOnly, Category = "Dano")
+	FGameplayAttributeData HeadDamage;
+	BUSHIDO_ATTRIBUTE_ACCESSORS(UBushidoVitalsAttributeSet, HeadDamage)
+
+	UPROPERTY(BlueprintReadOnly, Category = "Dano")
+	FGameplayAttributeData BodyDamage;
+	BUSHIDO_ATTRIBUTE_ACCESSORS(UBushidoVitalsAttributeSet, BodyDamage)
+
+	UPROPERTY(BlueprintReadOnly, Category = "Dano")
+	FGameplayAttributeData LegDamage;
+	BUSHIDO_ATTRIBUTE_ACCESSORS(UBushidoVitalsAttributeSet, LegDamage)
+
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 	virtual void PostGameplayEffectExecute(const struct FGameplayEffectModCallbackData& Data) override;
 

@@ -6,6 +6,9 @@
 #include "Fighters/BushidoFighterData.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "Engine/Engine.h"
+#include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
 
 ABushidoGameMode::ABushidoGameMode()
 {
@@ -63,6 +66,8 @@ void ABushidoGameMode::HandleStartingNewPlayer_Implementation(APlayerController*
 		{
 			PlayerFighter->SetOpponent(Opp);
 			Opp->SetOpponent(PlayerFighter);
+			PlayerFighter->OnKnockedOut.AddUObject(this, &ABushidoGameMode::HandleKnockout);
+			Opp->OnKnockedOut.AddUObject(this, &ABushidoGameMode::HandleKnockout);
 		}
 	}
 }
@@ -111,4 +116,21 @@ ABushidoFighter* ABushidoGameMode::SpawnOpponentFor(ABushidoFighter* PlayerFight
 		UE_LOG(LogBushido, Log, TEXT("Oponente de treino gerado: %s"), *Opp->GetName());
 	}
 	return Opp;
+}
+
+void ABushidoGameMode::HandleKnockout(ABushidoFighter* Loser)
+{
+	const ABushidoFighter* Winner = Loser ? Loser->GetOpponent() : nullptr;
+	UE_LOG(LogBushido, Log, TEXT("NOCAUTE! Vencedor: %s"), *GetNameSafe(Winner));
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, RestartDelay, FColor::Red, FString::Printf(TEXT("NOCAUTE!  Vencedor: %s"), *GetNameSafe(Winner)));
+	}
+	if (UWorld* World = GetWorld(); World && !RestartTimer.IsValid())
+	{
+		World->GetTimerManager().SetTimer(RestartTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+		}), FMath::Max(RestartDelay, 0.5f), false);
+	}
 }

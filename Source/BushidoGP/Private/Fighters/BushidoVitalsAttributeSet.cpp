@@ -1,5 +1,6 @@
 #include "Fighters/BushidoVitalsAttributeSet.h"
 #include "GameplayEffectExtension.h"
+#include "Core/BushidoGameplayTags.h"
 
 UBushidoVitalsAttributeSet::UBushidoVitalsAttributeSet()
 {
@@ -35,6 +36,21 @@ void UBushidoVitalsAttributeSet::PreAttributeChange(const FGameplayAttribute& At
 void UBushidoVitalsAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
 {
 	Super::PostGameplayEffectExecute(Data);
+
+	if (Data.EvaluatedData.Attribute == GetIncomingDamageAttribute())
+	{
+		const float Damage = FMath::Max(GetIncomingDamage(), 0.f);
+		SetIncomingDamage(0.f);
+		if (Damage > 0.f)
+		{
+			SetHealth(FMath::Clamp(GetHealth() - Damage, 0.f, GetMaxHealth()));
+			const FGameplayTagContainer& Tags = Data.EffectSpec.GetDynamicAssetTags();
+			if (Tags.HasTag(BushidoTags::Damage_Region_Head)) { SetHeadDamage(GetHeadDamage() + Damage); }
+			else if (Tags.HasTag(BushidoTags::Damage_Region_Leg)) { SetLegDamage(GetLegDamage() + Damage); }
+			else { SetBodyDamage(GetBodyDamage() + Damage); }
+		}
+		return;
+	}
 
 	// Efeitos instantaneos mexem no valor base: garante o mesmo clamp no base.
 	if (Data.EvaluatedData.Attribute == GetStaminaAttribute())

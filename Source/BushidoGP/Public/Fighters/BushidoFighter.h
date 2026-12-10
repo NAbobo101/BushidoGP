@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
+#include "Combat/BushidoCombatTypes.h"
 #include "BushidoFighter.generated.h"
 
 class UAbilitySystemComponent;
@@ -11,15 +12,18 @@ class UBushidoVitalsAttributeSet;
 class UBushidoFighterData;
 class UCameraComponent;
 class USpringArmComponent;
+class USkeletalMeshComponent;
 class UInputAction;
 class UInputMappingContext;
 struct FInputActionValue;
 struct FOnAttributeChangeData;
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FBushidoFighterEvent, class ABushidoFighter* /*Fighter*/);
+
 /**
  * Lutador do BUSHIDO GP: ACharacter + GAS.
  * Sempre de frente para o oponente; mover = avancar/recuar/circular em relacao a ele.
- * Visual (malha, AnimBP) vem do Blueprint filho BP_BushidoFighter.
+ * A malha do Manny roda a animacao; com MetaHuman configurado, ela fica invisivel e o MetaHuman copia a pose por retarget.
  */
 UCLASS()
 class BUSHIDOGP_API ABushidoFighter : public ACharacter, public IAbilitySystemInterface
@@ -41,9 +45,36 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Bushido")
 	bool IsGuarding() const;
 
+	UFUNCTION(BlueprintPure, Category = "Bushido")
+	bool IsDowned() const;
+
+	UFUNCTION(BlueprintPure, Category = "Bushido")
+	bool IsKnockedOut() const;
+
 	/** Troca o arquetipo. Chamar antes do BeginPlay (spawn adiado) para valer nos atributos. */
 	void SetFighterData(UBushidoFighterData* NewData) { FighterData = NewData; }
 	const UBushidoFighterData* GetDataOrDefault() const;
+
+	/** Tenta usar um golpe (mesma via do input). */
+	UFUNCTION(BlueprintCallable, Category = "Bushido")
+	bool TryStrike(EBushidoStrikeType Type);
+
+	/** Ponto de impacto do golpe: osso da malha animada ou, sem malha, a frente da capsula. */
+	FVector GetStrikePoint(const FBushidoStrikeSpec& Spec) const;
+
+	/** Recebe um golpe que ja acertou: aplica guarda, dano, perda de stamina e reacao. */
+	FBushidoHitOutcome ReceiveHit(ABushidoFighter* Attacker, const FBushidoStrikeSpec& Spec);
+
+	/** Derruba o lutador (knockdown). Levanta sozinho depois de FighterData->DownedDuration. */
+	void EnterDowned();
+
+	/** Levanta do chao recuperando parte da consciencia. */
+	void GetUp();
+
+	static FGameplayTag GetStrikeTag(EBushidoStrikeType Type);
+
+	/** Disparado quando o lutador e nocauteado (Health zerada estando caido). */
+	FBushidoFighterEvent OnKnockedOut;
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void PossessedBy(AController* NewController) override;
@@ -65,11 +96,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Bushido|Camera")
 	TObjectPtr<UCameraComponent> FollowCamera;
 
-	/** Dados do arquetipo. Sem ele, usa os valores padrao do UBushidoFighterData e concede o golpe generico. */
+	/** Corpo e rosto MetaHuman (vazios se o FighterData nao definir MetaHuman). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Bushido|Visual")
+	TObjectPtr<USkeletalMeshComponent> MetaHumanBody;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Bushido|Visual")
+	TObjectPtr<USkeletalMeshComponent> MetaHumanFace;
+
+	/** Dados do arquetipo. Sem ele, usa os valores padrao do UBushidoFighterData e concede todos os golpes. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bushido")
 	TObjectPtr<UBushidoFighterData> FighterData;
 
-	/** Velocidade (graus/s aprox.) com que o lutador gira para encarar o oponente. */
 	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Movimento", meta = (ClampMin = "0"))
 	float FaceOpponentInterpSpeed = 10.f;
 
@@ -83,7 +120,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Input")
 	TObjectPtr<UInputAction> GuardLowAction;
 	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Input")
-	TObjectPtr<UInputAction> StrikeAction;
+	TMap<EBushidoStrikeType, TObjectPtr<UInputAction>> StrikeActions;
 
 private:
 	void InitializeAbilitySystem();
@@ -91,19 +128,23 @@ private:
 	void RefreshMoveSpeed();
 	void TickStaminaRegen();
 	void OnStaminaChanged(const FOnAttributeChangeData& Data);
+	void OnHealthChanged(const FOnAttributeChangeData& Data);
+	void ApplyVisuals();
+	void PlayReaction(const TSoftObjectPtr<class UAnimMontage>& Montage, float PlayRate = 1.f);
 
 	void Input_Move(const FInputActionValue& Value);
 	void Input_GuardHighStarted();
 	void Input_GuardHighCompleted();
 	void Input_GuardLowStarted();
 	void Input_GuardLowCompleted();
-	void Input_Strike();
+	void Input_Strike(EBushidoStrikeType Type);
 
 	void SetGuardTag(const FGameplayTag& Tag, bool bEnabled);
-	void ApplyVisuals();
+	void SetLooseTag(const FGameplayTag& Tag, bool bEnabled);
 
 	TWeakObjectPtr<ABushidoFighter> Opponent;
 	FTimerHandle StaminaRegenTimer;
+	FTimerHandle GetUpTimer;
 	double LastStaminaSpendTime = -1000.0;
 	bool bAbilitySystemInitialized = false;
 

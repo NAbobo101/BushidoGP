@@ -2,15 +2,18 @@
 
 #include "CoreMinimal.h"
 #include "Combat/BushidoGameplayAbility.h"
+#include "Combat/BushidoCombatTypes.h"
 #include "BushidoGA_Strike.generated.h"
 
 class UAnimMontage;
+class ABushidoFighter;
 
 /**
- * Golpe generico (greybox): gasta stamina e toca uma montagem, se houver.
- * Hitbox e dano entram na Fase 1b (AnimNotifyState + traces).
+ * Golpe com frame data: gasta stamina, toca a montagem do FighterData e, durante a janela ativa,
+ * testa a esfera do osso de impacto contra a capsula do oponente (passo fixo de 1/60 s).
+ * Subclasses definem o tipo e o frame data padrao; o FighterData pode sobrescrever (StrikeOverrides).
  */
-UCLASS()
+UCLASS(Abstract)
 class BUSHIDOGP_API UBushidoGA_Strike : public UBushidoGameplayAbility
 {
 	GENERATED_BODY()
@@ -19,14 +22,26 @@ public:
 	UBushidoGA_Strike();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bushido|Golpe")
-	TObjectPtr<UAnimMontage> Montage;
+	EBushidoStrikeType StrikeType = EBushidoStrikeType::Jab;
 
-	/** Duracao usada quando nao ha montagem (greybox). */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bushido|Golpe", meta = (ClampMin = "0"))
-	float FallbackDuration = 0.35f;
+	/** Frame data padrao (greybox). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bushido|Golpe")
+	FBushidoStrikeSpec DefaultSpec;
 
+	/** Spec efetivo para um lutador (aplica StrikeOverrides do FighterData). */
+	FBushidoStrikeSpec GetSpecFor(const ABushidoFighter* Fighter) const;
+
+	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayTagContainer* SourceTags = nullptr, const FGameplayTagContainer* TargetTags = nullptr,
+		FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+	virtual float GetStaminaCost(const FGameplayAbilityActorInfo* ActorInfo) const override;
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 		const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+	/** Passo fixo do teste de acerto. */
+	static constexpr float HitStep = 1.f / 60.f;
 
 private:
 	UFUNCTION()
@@ -35,5 +50,22 @@ private:
 	UFUNCTION()
 	void OnStrikeInterrupted();
 
+	void BeginActiveWindow();
+	void TickHit();
+
+	FBushidoStrikeSpec ActiveSpec;
+	FTimerHandle ActiveStartTimer;
+	FTimerHandle HitTimer;
 	FTimerHandle FallbackTimer;
+	double ActiveEndTime = 0.0;
+	bool bHasHit = false;
 };
+
+UCLASS() class BUSHIDOGP_API UBushidoGA_Jab : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_Jab(); };
+UCLASS() class BUSHIDOGP_API UBushidoGA_Cross : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_Cross(); };
+UCLASS() class BUSHIDOGP_API UBushidoGA_BodyKick : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_BodyKick(); };
+UCLASS() class BUSHIDOGP_API UBushidoGA_LegKick : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_LegKick(); };
+UCLASS() class BUSHIDOGP_API UBushidoGA_Knee : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_Knee(); };
+UCLASS() class BUSHIDOGP_API UBushidoGA_SoccerKick : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_SoccerKick(); };
+UCLASS() class BUSHIDOGP_API UBushidoGA_Stomp : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_Stomp(); };
+UCLASS() class BUSHIDOGP_API UBushidoGA_Upkick : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_Upkick(); };

@@ -10,8 +10,13 @@ namespace BushidoTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Ground_Downed, "State.Ground.Downed", "Oponente caido: permite tiro de meta e pisao");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_TurtlePosition, "State.TurtlePosition", "Quatro apoios");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Exhausted, "State.Exhausted", "Sem gas: stamina zerada");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_KnockedOut, "State.KnockedOut", "Nocauteado: luta encerrada");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Punch_Jab, "Ability.Strike.Punch.Jab", "Jab");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Punch_Cross, "Ability.Strike.Punch.Cross", "Direto de tras");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Kick_Body, "Ability.Strike.Kick.Body", "Chute no corpo");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Kick_Leg, "Ability.Strike.Kick.Leg", "Chute na perna");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Knee, "Ability.Strike.Knee", "Joelhada");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_SoccerKick, "Ability.Strike.SoccerKick", "Tiro de meta");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Stomp, "Ability.Strike.Stomp", "Pisao");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Defense_Upkick, "Ability.Defense.Upkick", "Pedalada de baixo");
@@ -25,4 +30,5 @@ namespace BushidoTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Window_Recovery, "Window.Recovery", "Frames de recuperacao");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Stamina, "SetByCaller.Stamina", "Magnitude de stamina passada pelo chamador");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Damage, "SetByCaller.Damage", "Dano passado pelo chamador");
 }
