@@ -161,12 +161,18 @@ namespace BushidoContentTest
 		for (const FCase& Case : Cases)
 		{
 			const EBushidoStrikeType Type = Case.Type;
-			BushidoTest::FArena Arena(FightDistance, DataA, DataB);
+			BushidoTest::FArena Arena(FightDistance, DataA, DataB, true);
 			Arena.Tick(0.3f);
 			if (Case.bTargetDowned)
 			{
 				Arena.B->EnterDowned();
 				Arena.Tick(1.2f);
+				const USkeletalMeshComponent* BodyMesh = Arena.B->GetMesh();
+				const float Canvas = BodyMesh->GetComponentLocation().Z;
+				const float PelvisHeight = BodyMesh->GetSocketLocation(TEXT("pelvis")).Z - Canvas;
+				const float HeadHeight = BodyMesh->GetSocketLocation(TEXT("head")).Z - Canvas;
+				Test.TestTrue(FString::Printf(TEXT("Caido deitado na lona (quadril %.0f cm, cabeca %.0f cm)"), PelvisHeight, HeadHeight),
+					PelvisHeight < 35.f && HeadHeight < 50.f);
 				Test.AddInfo(FString::Printf(TEXT("%s: caido, capsula andou %.0f cm com a queda; corpo (pelvis) a %.0f cm do atacante"),
 					*UEnum::GetValueAsString(Case.Type).RightChop(20), FVector::Dist2D(Arena.B->GetActorLocation(), FVector(FightDistance, 0.f, 0.f)),
 					FVector::Dist2D(Arena.B->GetMesh()->GetSocketLocation(TEXT("pelvis")), Arena.A->GetActorLocation())));
@@ -261,7 +267,7 @@ bool FBushidoContentRealGroundTest::RunTest(const FString&)
 
 	// Luta inteira apertando botoes como um jogador: combo em pe, pisao/tiro de meta (pelo contexto
 	// dos chutes) quando o oponente cai. Como um jogador de verdade, so aperta se tiver stamina para o golpe.
-	BushidoTest::FArena Arena(FightDistance, DataA, DataB);
+	BushidoTest::FArena Arena(FightDistance, DataA, DataB, true);
 	const EBushidoStrikeType Standing[] = { EBushidoStrikeType::Jab, EBushidoStrikeType::Cross, EBushidoStrikeType::LegKick, EBushidoStrikeType::BodyKick };
 	const EBushidoStrikeType Ground[] = { EBushidoStrikeType::LegKick, EBushidoStrikeType::BodyKick };
 	int32 Presses = 0;

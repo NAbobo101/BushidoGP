@@ -18,6 +18,9 @@
 #include "GameFramework/CharacterMovementComponent.h"
 
 #include "Fighters/BushidoFighterData.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 
 namespace BushidoTest
 {
@@ -38,7 +41,7 @@ namespace BushidoTest
 		ABushidoFighter* A = nullptr;
 		ABushidoFighter* B = nullptr;
 
-		explicit FArena(float Distance = 100.f, UBushidoFighterData* DataA = nullptr, UBushidoFighterData* DataB = nullptr)
+		explicit FArena(float Distance = 100.f, UBushidoFighterData* DataA = nullptr, UBushidoFighterData* DataB = nullptr, bool bWithCanvas = false)
 		{
 			World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("BushidoTestArena"));
 			FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
@@ -48,6 +51,15 @@ namespace BushidoTest
 			// Sem GameMode o mundo nao "comeca a jogar": dispara o BeginPlay manualmente.
 			World->GetWorldSettings()->NotifyBeginPlay();
 
+			if (bWithCanvas)
+			{
+				// Lona na altura dos pes (capsula em z=200, meia-altura 92) para a queda por fisica ter onde cair.
+				AStaticMeshActor* Canvas = World->SpawnActor<AStaticMeshActor>(FVector(0.f, 0.f, 108.f - 50.f), FRotator::ZeroRotator);
+				Canvas->SetMobility(EComponentMobility::Movable);
+				Canvas->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+				Canvas->SetActorScale3D(FVector(20.f, 20.f, 1.f));
+				Canvas->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+			}
 			A = Spawn(FVector(0.f, 0.f, 200.f), FRotator::ZeroRotator, DataA);
 			B = Spawn(FVector(Distance, 0.f, 200.f), FRotator(0.f, 180.f, 0.f), DataB);
 			A->SetOpponent(B);

@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "Combat/BushidoCombatTypes.h"
+#include "Combat/BushidoFallTypes.h"
 #include "BushidoFighterData.generated.h"
 
 class UBushidoGameplayAbility;
@@ -77,6 +78,10 @@ public:
 	TSoftObjectPtr<UAnimMontage> HitReactMontage;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Reacoes")
 	TSoftObjectPtr<UAnimMontage> KnockdownMontage;
+
+	/** Segundos pulados no inicio da montagem de knockdown (clipes que so desabam no fim). Ela deve terminar deitada. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Reacoes", meta = (ClampMin = "0"))
+	float KnockdownStartTime = 0.f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Reacoes")
 	TSoftObjectPtr<UAnimMontage> GetUpMontage;
 
@@ -88,13 +93,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "0", ClampMax = "1"))
 	float DownedHealthFraction = 0.2f;
 
-	/** Caido: ossos do Manny que viram area de acerto (o corpo deitado, nao a capsula em pe). */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras")
-	TArray<FName> DownedHurtBones = { TEXT("head"), TEXT("spine_03"), TEXT("pelvis"), TEXT("thigh_l"), TEXT("thigh_r"), TEXT("calf_l"), TEXT("calf_r") };
+	/** Queda por fisica guiada pelo dano e corpo de referencia deitado (ADR 0003). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")
+	FBushidoFallSettings Fall;
 
-	/** Raio (cm) da esfera em volta de cada osso do corpo caido. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "1"))
-	float DownedHurtRadius = 20.f;
+	/** Formas de levantar, escolhidas pela posicao do corpo (barriga para cima/baixo). Vazio: GetUpMontage. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")
+	TArray<FBushidoGetUpVariant> GetUpVariants;
 
 	/** Fracao da consciencia (Health) recuperada ao levantar. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Regras", meta = (ClampMin = "0", ClampMax = "1"))

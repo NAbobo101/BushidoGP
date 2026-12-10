@@ -6,6 +6,7 @@
 #include "GameplayTagContainer.h"
 #include "Combat/BushidoCombatTypes.h"
 #include "Input/BushidoInputTypes.h"
+#include "Combat/BushidoFallTypes.h"
 #include "BushidoFighter.generated.h"
 
 class UAbilitySystemComponent;
@@ -15,6 +16,7 @@ class UCameraComponent;
 class USpringArmComponent;
 class USkeletalMeshComponent;
 class UInputAction;
+class UPhysicalAnimationComponent;
 class UInputMappingContext;
 struct FInputActionValue;
 struct FOnAttributeChangeData;
@@ -71,12 +73,24 @@ public:
 
 	/**
 	 * Folga (cm) entre a esfera de um golpe e a area de acerto deste lutador; <= 0 = acertou.
-	 * Em pe: a capsula. Caido: esferas nos ossos do corpo deitado (DownedHurtBones); sem malha, a capsula.
+	 * Em pe: a capsula. Caido: o corpo de referencia deitado na direcao da queda (deterministico, ADR 0003).
 	 */
 	float GetHurtGap(const FVector& Point, float Radius) const;
 
-	/** Onde o corpo esta: o quadril quando caido (a animacao leva o corpo para longe do centro), senao o ator. */
+	/** Onde o corpo esta: o quadril do corpo de referencia quando caido, senao o ator. */
 	FVector GetBodyLocation() const;
+
+	/** Corpo de referencia deitado (pes e cabeca, na lona). So vale caido. */
+	void GetDownedBody(FVector& OutFeet, FVector& OutHead) const;
+
+	/** Dano acumulado que decide a queda (cabeca, corpo, perna esquerda/direita, empurrao do ultimo golpe). */
+	FBushidoDamageProfile GetDamageProfile() const;
+
+	/** Derruba usando um perfil de dano dado (testes e demonstracao). */
+	void EnterDownedWithProfile(const FBushidoDamageProfile& Profile);
+
+	const FBushidoFallPlan& GetFallPlan() const { return FallPlan; }
+	bool IsRagdolling() const { return bRagdoll; }
 
 	/** Recebe um golpe que ja acertou: aplica guarda, dano, perda de stamina e reacao. */
 	FBushidoHitOutcome ReceiveHit(ABushidoFighter* Attacker, const FBushidoStrikeSpec& Spec);
@@ -119,6 +133,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Bushido|Visual")
 	TObjectPtr<USkeletalMeshComponent> MetaHumanFace;
 
+	/** Musculos da queda por fisica (sobre o Manny; o MetaHuman copia pelo retarget). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Bushido|Visual")
+	TObjectPtr<UPhysicalAnimationComponent> PhysicalAnimation;
+
 	/** Dados do arquetipo. Sem ele, usa os valores padrao do UBushidoFighterData e concede todos os golpes. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Bushido")
 	TObjectPtr<UBushidoFighterData> FighterData;
@@ -154,7 +172,7 @@ private:
 	void OnStaminaChanged(const FOnAttributeChangeData& Data);
 	void OnHealthChanged(const FOnAttributeChangeData& Data);
 	void ApplyVisuals();
-	void PlayReaction(const TSoftObjectPtr<class UAnimMontage>& Montage, float PlayRate = 1.f);
+	void PlayReaction(const TSoftObjectPtr<class UAnimMontage>& Montage, float PlayRate = 1.f, float StartTime = 0.f);
 
 	void Input_Move(const FInputActionValue& Value);
 	void Input_GuardHighStarted();
@@ -166,6 +184,11 @@ private:
 	void FlushInputBuffer();
 	bool IsStriking() const;
 	void PlayRumble(float Intensity, float Duration) const;
+	bool StartPhysicsFall();
+	void ApplyMuscles(float Elapsed);
+	void TickPhysicsFall();
+	void TickGetUpBlend();
+	void EndPhysics();
 
 	void SetGuardTag(const FGameplayTag& Tag, bool bEnabled);
 	void SetLooseTag(const FGameplayTag& Tag, bool bEnabled);
@@ -177,6 +200,22 @@ private:
 	bool bAbilitySystemInitialized = false;
 	FBushidoInputBuffer InputBuffer;
 	double LastDemoStrikeTime = -1000.0;
+
+	// Queda (ADR 0003)
+	FBushidoFallPlan FallPlan;
+	FVector FallFeet = FVector::ZeroVector;
+	FVector FallDirection = FVector::BackwardVector;
+	float FallCanvasZ = 0.f;
+	float FallElapsed = 0.f;
+	float GetUpBlendElapsed = 0.f;
+	float LegDamageLeft = 0.f;
+	float LegDamageRight = 0.f;
+	FVector2D LastHitPush = FVector2D(-1.f, 0.f);
+	FName MeshCollisionProfile;
+	FTimerHandle FallTimer;
+	FTimerHandle GetUpBlendTimer;
+	bool bRagdoll = false;
+	static constexpr float FallStep = 1.f / 30.f;
 
 	/** Passo fixo da recuperacao de stamina (determinismo para o rollback futuro). */
 	static constexpr float StaminaRegenStep = 1.f / 20.f;

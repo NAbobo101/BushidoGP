@@ -28,6 +28,8 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Retargeter/IKRetargeter.h"
+#include "PhysicsEngine/PhysicalAnimationComponent.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "TimerManager.h"
 
 #if !UE_BUILD_SHIPPING
@@ -75,6 +77,8 @@ ABushidoFighter::ABushidoFighter()
 	MetaHumanFace->SetupAttachment(MetaHumanBody);
 	MetaHumanFace->SetVisibility(false);
 	MetaHumanFace->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	PhysicalAnimation = CreateDefaultSubobject<UPhysicalAnimationComponent>(TEXT("PhysicalAnimation"));
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
@@ -191,6 +195,8 @@ void ABushidoFighter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		World->GetTimerManager().ClearTimer(StaminaRegenTimer);
 		World->GetTimerManager().ClearTimer(GetUpTimer);
+		World->GetTimerManager().ClearTimer(FallTimer);
+		World->GetTimerManager().ClearTimer(GetUpBlendTimer);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -418,6 +424,25 @@ void ABushidoFighter::OnHealthChanged(const FOnAttributeChangeData& Data)
 
 void ABushidoFighter::EnterDowned()
 {
+	EnterDownedWithProfile(GetDamageProfile());
+}
+
+FBushidoDamageProfile ABushidoFighter::GetDamageProfile() const
+{
+	FBushidoDamageProfile Profile;
+	if (Vitals)
+	{
+		Profile.Head = Vitals->GetHeadDamage();
+		Profile.Body = Vitals->GetBodyDamage();
+	}
+	Profile.LegLeft = LegDamageLeft;
+	Profile.LegRight = LegDamageRight;
+	Profile.LastHitPush = LastHitPush;
+	return Profile;
+}
+
+void ABushidoFighter::EnterDownedWithProfile(const FBushidoDamageProfile& Profile)
+{
 	if (IsDowned() || IsKnockedOut() || !AbilitySystem)
 	{
 		return;
@@ -429,12 +454,23 @@ void ABushidoFighter::EnterDowned()
 	SetLooseTag(BushidoTags::State_Standing, false);
 	SetLooseTag(BushidoTags::State_Ground_Downed, true);
 	AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHealthAttribute(), Vitals->GetMaxHealth() * Data->DownedHealthFraction);
-	// Movimento continua ligado: a queda usa root motion para a capsula acompanhar o corpo.
-	// O input de andar ja e ignorado enquanto caido (Input_Move).
 	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
 	// Caido nao barra o outro lutador: quem esta em pe pode chegar por cima para o pisao/tiro de meta.
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
-	PlayReaction(Data->KnockdownMontage);
+
+	// Plano deterministico (regra) + corpo de referencia; a fisica so desenha (ADR 0003).
+	FallPlan = FBushidoFallRules::Plan(Profile);
+	FallDirection = (GetActorForwardVector() * FallPlan.LocalDirection.X + GetActorRightVector() * FallPlan.LocalDirection.Y).GetSafeNormal2D();
+	FallFeet = GetActorLocation();
+	FallCanvasZ = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	if (!(Data->Fall.bPhysicsFall && StartPhysicsFall()))
+	{
+		PlayReaction(Data->KnockdownMontage, 1.f, Data->KnockdownStartTime);
+	}
+	UE_LOG(LogBushido, Log, TEXT("%s: queda %s para (%.2f, %.2f) [cabeca %.0f corpo %.0f perna E %.0f D %.0f]%s"), *GetName(),
+		*UEnum::GetValueAsString(FallPlan.Kind), FallPlan.LocalDirection.X, FallPlan.LocalDirection.Y,
+		Profile.Head, Profile.Body, Profile.LegLeft, Profile.LegRight, bRagdoll ? TEXT(" (fisica)") : TEXT(""));
 	PlayRumble(1.f, 0.6f);
 	InputBuffer.Clear();
 
@@ -459,17 +495,49 @@ void ABushidoFighter::GetUp()
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 	StopAnimMontage();
-	PlayReaction(Data->GetUpMontage);
-	UE_LOG(LogBushido, Log, TEXT("%s: levantou (consciencia %.0f)"), *GetName(), Recovered);
+
+	// Levanta de onde o corpo esta: corpo de referencia (regra) e, com fisica, a pose real decide a variacao.
+	EBushidoBodyOrientation Orientation = EBushidoBodyOrientation::FaceUp;
+	FVector Pelvis = GetBodyLocation();
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (bRagdoll && MeshComp)
+	{
+		Pelvis = MeshComp->GetSocketLocation(TEXT("pelvis"));
+		Orientation = FBushidoFallRules::Orientation(Pelvis, MeshComp->GetSocketLocation(TEXT("head")),
+			MeshComp->GetSocketLocation(TEXT("thigh_l")), MeshComp->GetSocketLocation(TEXT("thigh_r")));
+	}
+	SetActorLocation(FVector(Pelvis.X, Pelvis.Y, GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+
+	const float Groggy = Vitals->GetMaxHealth() > 0.f ? Vitals->GetHeadDamage() / Vitals->GetMaxHealth() : 0.f;
+	const int32 Variant = FBushidoFallRules::ChooseGetUp(Data->GetUpVariants, Orientation);
+	if (Data->GetUpVariants.IsValidIndex(Variant))
+	{
+		const FBushidoGetUpVariant& V = Data->GetUpVariants[Variant];
+		PlayReaction(V.Montage, FBushidoFallRules::GetUpPlayRate(V.PlayRate, Groggy), V.StartTime);
+	}
+	else
+	{
+		PlayReaction(Data->GetUpMontage, FBushidoFallRules::GetUpPlayRate(1.f, Groggy));
+	}
+
+	if (bRagdoll && GetWorld())
+	{
+		// Fisica -> animacao por peso, para nao "teleportar" a pose.
+		GetWorld()->GetTimerManager().ClearTimer(FallTimer);
+		GetUpBlendElapsed = 0.f;
+		GetWorld()->GetTimerManager().SetTimer(GetUpBlendTimer, this, &ABushidoFighter::TickGetUpBlend, FallStep, true);
+	}
+	UE_LOG(LogBushido, Log, TEXT("%s: levantou (consciencia %.0f, %s, variacao %d)"), *GetName(), Recovered,
+		Orientation == EBushidoBodyOrientation::FaceUp ? TEXT("de costas") : TEXT("de brucos"), Variant);
 }
 
-void ABushidoFighter::PlayReaction(const TSoftObjectPtr<UAnimMontage>& Montage, float PlayRate)
+void ABushidoFighter::PlayReaction(const TSoftObjectPtr<UAnimMontage>& Montage, float PlayRate, float StartTime)
 {
 	if (UAnimMontage* Loaded = Montage.LoadSynchronous())
 	{
-		if (GetMesh() && GetMesh()->GetAnimInstance())
+		if (UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
 		{
-			PlayAnimMontage(Loaded, PlayRate);
+			Anim->Montage_Play(Loaded, PlayRate, EMontagePlayReturnType::MontageLength, FMath::Clamp(StartTime, 0.f, Loaded->GetPlayLength()));
 		}
 	}
 }
@@ -488,35 +556,124 @@ FVector ABushidoFighter::GetStrikePoint(const FBushidoStrikeSpec& Spec) const
 
 FVector ABushidoFighter::GetBodyLocation() const
 {
-	const USkeletalMeshComponent* MeshComp = GetMesh();
-	if (IsDowned() && MeshComp && MeshComp->GetSkeletalMeshAsset() && MeshComp->DoesSocketExist(TEXT("pelvis")))
+	if (IsDowned())
 	{
-		return MeshComp->GetSocketLocation(TEXT("pelvis"));
+		FVector Feet, Head;
+		GetDownedBody(Feet, Head);
+		return FMath::Lerp(Feet, Head, GetDataOrDefault()->Fall.PelvisFraction);
 	}
 	return GetActorLocation();
 }
 
+void ABushidoFighter::GetDownedBody(FVector& OutFeet, FVector& OutHead) const
+{
+	FBushidoFallRules::BodySegment(FallFeet, FallCanvasZ, FallDirection, GetDataOrDefault()->Fall, OutFeet, OutHead);
+}
+
 float ABushidoFighter::GetHurtGap(const FVector& Point, float Radius) const
 {
-	const USkeletalMeshComponent* MeshComp = GetMesh();
-	if (IsDowned() && MeshComp && MeshComp->GetSkeletalMeshAsset())
+	if (IsDowned())
 	{
-		const UBushidoFighterData* Data = GetDataOrDefault();
-		float Best = TNumericLimits<float>::Max();
-		for (const FName& Bone : Data->DownedHurtBones)
-		{
-			if (MeshComp->DoesSocketExist(Bone))
-			{
-				Best = FMath::Min(Best, FVector::Dist(Point, MeshComp->GetSocketLocation(Bone)) - Radius - Data->DownedHurtRadius);
-			}
-		}
-		if (Best < TNumericLimits<float>::Max())
-		{
-			return Best;
-		}
+		FVector Feet, Head;
+		GetDownedBody(Feet, Head);
+		return FBushidoFallRules::SphereSegmentGap(Point, Radius, Feet, Head, GetDataOrDefault()->Fall.BodyRadius);
 	}
 	const UCapsuleComponent* Capsule = GetCapsuleComponent();
 	return FBushidoCombatRules::SphereCapsuleGap(Point, Radius, GetActorLocation(), Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
+}
+
+// ---------------------------------------------------------------- queda por fisica (so visual)
+
+bool ABushidoFighter::StartPhysicsFall()
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (!MeshComp || !MeshComp->GetPhysicsAsset() || !PhysicalAnimation || !GetWorld())
+	{
+		return false;
+	}
+	StopAnimMontage();
+	MeshCollisionProfile = MeshComp->GetCollisionProfileName();
+	MeshComp->SetCollisionProfileName(TEXT("Ragdoll"));
+	PhysicalAnimation->SetSkeletalMeshComponent(MeshComp);
+	MeshComp->SetAllBodiesBelowSimulatePhysics(TEXT("pelvis"), true, true);
+	MeshComp->SetAllBodiesBelowPhysicsBlendWeight(TEXT("pelvis"), 1.f, false, true);
+	bRagdoll = true;
+	FallElapsed = 0.f;
+	ApplyMuscles(0.f);
+	MeshComp->AddImpulseToAllBodiesBelow(FallDirection * GetDataOrDefault()->Fall.FallSpeed, TEXT("pelvis"), true, true);
+	GetWorld()->GetTimerManager().SetTimer(FallTimer, this, &ABushidoFighter::TickPhysicsFall, FallStep, true);
+	return true;
+}
+
+void ABushidoFighter::ApplyMuscles(float Elapsed)
+{
+	const FBushidoFallSettings& Fall = GetDataOrDefault()->Fall;
+	// Coluna primeiro (inclui bracos e cabeca), depois sobrescreve bracos, cabeca e cada perna.
+	struct FGroupBone { const TCHAR* Bone; EBushidoLimbGroup Group; };
+	static const FGroupBone Groups[] = {
+		{ TEXT("spine_01"), EBushidoLimbGroup::Spine }, { TEXT("clavicle_l"), EBushidoLimbGroup::Arms }, { TEXT("clavicle_r"), EBushidoLimbGroup::Arms },
+		{ TEXT("neck_01"), EBushidoLimbGroup::Head }, { TEXT("thigh_l"), EBushidoLimbGroup::LegLeft }, { TEXT("thigh_r"), EBushidoLimbGroup::LegRight },
+	};
+	for (const FGroupBone& G : Groups)
+	{
+		const float S = FBushidoFallRules::LimbStrength(FallPlan.Kind, G.Group, Elapsed, Fall.MuscleFadeTime);
+		FPhysicalAnimationData Muscle;
+		Muscle.bIsLocalSimulation = true;
+		Muscle.OrientationStrength = Fall.MuscleStrength * S;
+		Muscle.AngularVelocityStrength = Fall.MuscleStrength * 0.1f * S;
+		Muscle.PositionStrength = 0.f;
+		Muscle.VelocityStrength = 0.f;
+		PhysicalAnimation->ApplyPhysicalAnimationSettingsBelow(G.Bone, Muscle, true);
+	}
+}
+
+void ABushidoFighter::TickPhysicsFall()
+{
+	FallElapsed += FallStep;
+	ApplyMuscles(FallElapsed);
+	if (FallElapsed > GetDataOrDefault()->Fall.MuscleFadeTime * 1.6f && GetWorld())
+	{
+		GetWorld()->GetTimerManager().ClearTimer(FallTimer); // tudo mole: so a gravidade agora
+	}
+}
+
+void ABushidoFighter::TickGetUpBlend()
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	const float BlendTime = FMath::Max(GetDataOrDefault()->Fall.GetUpBlendTime, FallStep);
+	GetUpBlendElapsed += FallStep;
+	const float Weight = 1.f - FMath::Clamp(GetUpBlendElapsed / BlendTime, 0.f, 1.f);
+	if (MeshComp)
+	{
+		MeshComp->SetAllBodiesBelowPhysicsBlendWeight(TEXT("pelvis"), Weight, false, true);
+	}
+	if (Weight <= 0.f)
+	{
+		EndPhysics();
+	}
+}
+
+void ABushidoFighter::EndPhysics()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(FallTimer);
+		World->GetTimerManager().ClearTimer(GetUpBlendTimer);
+	}
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (bRagdoll && MeshComp)
+	{
+		MeshComp->SetAllBodiesBelowSimulatePhysics(TEXT("pelvis"), false, true);
+		MeshComp->SetAllBodiesBelowPhysicsBlendWeight(TEXT("pelvis"), 0.f, false, true);
+		if (!MeshCollisionProfile.IsNone())
+		{
+			MeshComp->SetCollisionProfileName(MeshCollisionProfile);
+		}
+		const UBushidoFighterData* Data = GetDataOrDefault();
+		MeshComp->AttachToComponent(GetCapsuleComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		MeshComp->SetRelativeLocationAndRotation(Data->MeshOffset, Data->MeshRotation);
+	}
+	bRagdoll = false;
 }
 
 FBushidoHitOutcome ABushidoFighter::ReceiveHit(ABushidoFighter* Attacker, const FBushidoStrikeSpec& Spec)
@@ -549,6 +706,21 @@ FBushidoHitOutcome ABushidoFighter::ReceiveHit(ABushidoFighter* Attacker, const 
 			Damage.Data->AddDynamicAssetTag(Spec.Region);
 		}
 		AbilitySystem->ApplyGameplayEffectSpecToSelf(*Damage.Data.Get());
+	}
+
+	// Memoria do corpo para a queda (ADR 0003): lado da perna atingida e para onde o golpe empurra.
+	if (Attacker)
+	{
+		if (Outcome.Damage > 0.f && Spec.Region.MatchesTagExact(BushidoTags::Damage_Region_Leg))
+		{
+			const float Side = FVector::DotProduct(Attacker->GetStrikePoint(Spec) - GetActorLocation(), GetActorRightVector());
+			(Side >= 0.f ? LegDamageRight : LegDamageLeft) += Outcome.Damage;
+		}
+		const FVector Push = (GetActorLocation() - Attacker->GetActorLocation()).GetSafeNormal2D();
+		if (!Push.IsNearlyZero())
+		{
+			LastHitPush = FVector2D(FVector::DotProduct(Push, GetActorForwardVector()), FVector::DotProduct(Push, GetActorRightVector()));
+		}
 	}
 
 	UE_LOG(LogBushido, Log, TEXT("%s recebeu golpe de %s: dano %.1f%s (consciencia %.0f)"), *GetName(), *GetNameSafe(Attacker),
