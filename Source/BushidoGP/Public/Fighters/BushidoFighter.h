@@ -87,6 +87,9 @@ public:
 	/** Dano acumulado que decide a queda (cabeca, corpo, perna esquerda/direita, empurrao do ultimo golpe). */
 	FBushidoDamageProfile GetDamageProfile() const;
 
+	/** Encostado nas cordas agora. */
+	bool IsAgainstRopes() const;
+
 	/** Atordoamento de agora (0..1). */
 	float GetDaze() const;
 	/** Define o atordoamento como se tivesse acabado de levar um golpe na cabeca (cenarios e testes). */
@@ -265,6 +268,7 @@ private:
 	int32 GetUpVariantIndex = INDEX_NONE;
 	double LastHeadHitTime = -1000.0;
 	void ApplyDazeSway();
+	void TickRopes();
 	bool StartFlinch(EBushidoFlinchPart Part, const FVector& Push, float Damage, bool bBlocked);
 	void TickFlinch();
 	void EndFlinch();

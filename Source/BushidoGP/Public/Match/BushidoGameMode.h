@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Match/BushidoRingTypes.h"
 #include "BushidoGameMode.generated.h"
 
 class ABushidoFighter;
@@ -45,8 +46,14 @@ protected:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Ringue", meta = (ClampMin = "100"))
 	float RingInnerHalfSize = 300.f;
 
+	/** Cordas: quanto cedem e com que forca devolvem. */
+	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Ringue")
+	FBushidoRopeSettings Ropes;
+
 public:
 	const FVector& GetRingCenter() const { return RingCenter; }
+	float GetRingHalfSize() const { return RingInnerHalfSize; }
+	const FBushidoRopeSettings& GetRopeSettings() const { return Ropes; }
 
 	/** Distancia (cm, no plano) ate a corda mais proxima; negativa fora do ringue. */
 	float DistanceToRopes(const FVector& Location) const

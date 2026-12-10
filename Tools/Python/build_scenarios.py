@@ -44,6 +44,7 @@ def fighter(data, x, y=0.0, **kw):
 
 
 def step(t, who, action, strike="JAB", value=0.0, **dmg):
+    # dmg tambem aceita target_x/target_y (WalkTo)
     s = unreal.BushidoScenarioStep()
     s.set_editor_property("time", t)
     s.set_editor_property("fighter", who)
@@ -204,6 +205,16 @@ def build():
              [expect(1.2, 1, "HEALTH_BELOW", "direto acertou", value=100.0),
               expect(5.3, 1, "NOT_DOWNED", "continua em pe depois das reacoes")],
              5.5, camera="SIDE")
+
+    # ---------------------------------------------------------------- cordas
+    scenario("SC_Cordas_Cede", "Cordas cedem e devolvem",
+             "B anda de costas contra as cordas: elas cedem no maximo 25 cm alem da linha e empurram de volta quando ele para.",
+             fighter(DATA_A, 0), fighter(DATA_B, 200),
+             [step(0.2, 1, "WALK_TO", value=2.0, target_x=400.0, target_y=0.0)],
+             [expect(1.8, 1, "AGAINST_ROPES", "encostado nas cordas"),
+              expect(1.8, 1, "ROPE_DISTANCE_ABOVE", "a corda segurou (centro a no maximo 25 cm alem do contato)", value=12.0),
+              expect(4.0, 1, "NOT_AGAINST_ROPES", "a corda devolveu para dentro")],
+             4.5, camera="SIDE")
 
     # ---------------------------------------------------------------- em pe
     scenario("SC_Combo_Buffer", "Jab + direto pelo buffer",

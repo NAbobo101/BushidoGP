@@ -232,14 +232,15 @@ def build_map(mats):
         mesh_actor(f"Poste_{i+1}", cyl, (x, y, top + post_h / 2.0), (0.14, 0.14, post_h / 100.0), mats["post"])
         mesh_actor(f"Protetor_{i+1}", cube, (x * 0.985, y * 0.985, top + 76.0), (0.3, 0.3, 1.32), mats[pad])
 
-    # 5 cordas por lado (alturas acima da lona): a de baixo rente a lona, a de cima a 1,35 m, iguais entre si.
+    # 5 cordas: ator C++ sem colisao que cede onde o lutador encosta (o limite e a regra das cordas no lutador).
     heights = [20.0, 48.75, 77.5, 106.25, 135.0]
-    for h in heights:
-        z = top + h
-        mesh_actor(f"Corda_N_{int(round(h))}", cyl, (0, half, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(0, 90, 0), folder="Ringue/Cordas")
-        mesh_actor(f"Corda_S_{int(round(h))}", cyl, (0, -half, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(0, 90, 0), folder="Ringue/Cordas")
-        mesh_actor(f"Corda_L_{int(round(h))}", cyl, (half, 0, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(90, 0, 0), folder="Ringue/Cordas")
-        mesh_actor(f"Corda_O_{int(round(h))}", cyl, (-half, 0, z), (0.035, 0.035, inner / 100.0), mats["rope"], rot=(90, 0, 0), folder="Ringue/Cordas")
+    ropes = eas.spawn_actor_from_class(unreal.BushidoRingRopes, unreal.Vector(0, 0, top))
+    ropes.set_actor_label("Cordas")
+    ropes.set_editor_property("rope_heights", heights)
+    ropes.set_editor_property("half_size", half)
+    ropes.set_editor_property("rope_material", mats["rope"])
+    ropes.tags = [unreal.Name("Bushido")]
+    ropes.set_folder_path(unreal.Name("Ringue"))
 
     # Iluminacao: arena escura, holofotes fortes sobre a lona.
     def tagged(a, label, folder="Luz"):

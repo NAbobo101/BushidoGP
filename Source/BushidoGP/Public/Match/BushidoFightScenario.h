@@ -25,7 +25,8 @@ enum class EBushidoScenarioAction : uint8
 	GuardOff,
 	Approach,	// anda ate ficar a Value cm do corpo do oponente (max 3 s)
 	KnockDown,	// derruba com o perfil de dano do passo
-	Face		// vira para o oponente na hora
+	Face,		// vira para o oponente na hora
+	WalkTo		// anda ate (TargetX, TargetY) no ringue por ate Value s (padrao 3); pode empurrar as cordas
 };
 
 UENUM(BlueprintType)
@@ -44,7 +45,10 @@ enum class EBushidoScenarioCheck : uint8
 	PelvisBelow,	// altura do quadril (osso, cm acima da lona) < Value: o visual acompanha a regra
 	PelvisAbove,
 	DazeBelow,
-	DazeAbove
+	DazeAbove,
+	AgainstRopes,
+	NotAgainstRopes,
+	RopeDistanceAbove	// distancia (cm) do centro do lutador ate a linha das cordas > Value (negativo = passou da linha)
 };
 
 UENUM(BlueprintType)
@@ -118,6 +122,12 @@ struct FBushidoScenarioStep
 	/** Approach: distancia (cm). KnockDown: ignorado. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Passo")
 	float Value = 0.f;
+
+	/** WalkTo: destino no ringue (cm a partir do centro). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Passo")
+	float TargetX = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Passo")
+	float TargetY = 0.f;
 
 	/** KnockDown: perfil de dano da queda. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Passo")
@@ -237,6 +247,10 @@ private:
 	TArray<int32> StepOrder;
 	TArray<int32> ExpectOrder;
 	TArray<FBushidoScenarioResult> Results;
+	/** WalkTo em andamento. */
+	int32 Walking = INDEX_NONE;
+	FVector WalkTarget = FVector::ZeroVector;
+	float WalkUntil = 0.f;
 	/** Approach em andamento: lutador e distancia alvo. */
 	int32 Approaching = INDEX_NONE;
 	float ApproachDistance = 0.f;

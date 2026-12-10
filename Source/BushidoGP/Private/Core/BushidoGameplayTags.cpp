@@ -12,6 +12,7 @@ namespace BushidoTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Exhausted, "State.Exhausted", "Sem gas: stamina zerada");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_KnockedOut, "State.KnockedOut", "Nocauteado: luta encerrada");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_GetUp_Rising, "State.GetUp.Rising", "Levantando: saiu do chao, nao golpeia nem defende");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_AgainstRopes, "State.AgainstRopes", "Encostado nas cordas (elas cedem e empurram de volta)");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_GetUp_Unsteady, "State.GetUp.Unsteady", "Em pe instavel depois de levantar: anda devagar");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Punch_Jab, "Ability.Strike.Punch.Jab", "Jab");

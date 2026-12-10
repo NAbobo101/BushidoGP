@@ -321,6 +321,7 @@ void ABushidoFighter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	ApplyDazeSway();
+	TickRopes();
 
 #if !UE_BUILD_SHIPPING
 	if (IsPlayerControlled())
@@ -1261,6 +1262,49 @@ void ABushidoFighter::TickScenario()
 		}
 	}
 #endif
+}
+
+bool ABushidoFighter::IsAgainstRopes() const
+{
+	return AbilitySystem && AbilitySystem->HasMatchingGameplayTag(BushidoTags::State_AgainstRopes);
+}
+
+void ABushidoFighter::TickRopes()
+{
+	// Cordas elasticas (regra deterministica em passo fixo): cedem ate MaxGive e devolvem como mola.
+	UWorld* World = GetWorld();
+	if (!World || !AbilitySystem || bRagdoll || IsDowned() || GetCharacterMovement()->MovementMode == MOVE_None)
+	{
+		SetLooseTag(BushidoTags::State_AgainstRopes, false);
+		return;
+	}
+	const ABushidoGameMode* GM = World->GetAuthGameMode<ABushidoGameMode>();
+	const ABushidoGameMode* Ring = GM ? GM : GetDefault<ABushidoGameMode>();
+	const FBushidoRopeSettings& S = Ring->GetRopeSettings();
+	const FVector2D Center(Ring->GetRingCenter());
+	const FVector Loc = GetActorLocation();
+	const FBushidoRopeContact Contact = FBushidoRopeRules::Contact(FVector2D(Loc), Center, Ring->GetRingHalfSize(), S.BodyRadius);
+	SetLooseTag(BushidoTags::State_AgainstRopes, Contact.Penetration > 0.f);
+	if (Contact.Penetration <= 0.f)
+	{
+		return;
+	}
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	const FVector Inward(Contact.Inward.X, Contact.Inward.Y, 0.f);
+	const FVector2D Clamped = FBushidoRopeRules::Clamp(FVector2D(Loc), Center, Ring->GetRingHalfSize(), S);
+	if (!Clamped.Equals(FVector2D(Loc), 0.01))
+	{
+		// Limite duro: a corda nao cede mais; corta a velocidade para fora.
+		SetActorLocation(FVector(Clamped.X, Clamped.Y, Loc.Z), false, nullptr, ETeleportType::TeleportPhysics);
+		const double Outward = -FVector::DotProduct(Move->Velocity, Inward);
+		if (Outward > 0.0)
+		{
+			Move->Velocity += Inward * Outward;
+		}
+	}
+	// Mola como comando de movimento para dentro: andar contra a corda equilibra quando ela cede MaxGive; parado, ela devolve.
+	const FVector2D Push = FBushidoRopeRules::PushBack(Contact, S);
+	AddMovementInput(FVector(Push.X, Push.Y, 0.f), 1.f, true);
 }
 
 float ABushidoFighter::GetDaze() const

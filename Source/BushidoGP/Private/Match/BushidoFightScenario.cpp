@@ -5,6 +5,7 @@
 #include "Core/BushidoLog.h"
 #include "Fighters/BushidoFighter.h"
 #include "Fighters/BushidoVitalsAttributeSet.h"
+#include "Match/BushidoGameMode.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -102,6 +103,11 @@ void FBushidoScenarioRunner::Run(const FBushidoScenarioStep& Step)
 		F->EnterDownedWithProfile(P);
 		break;
 	}
+	case EBushidoScenarioAction::WalkTo:
+		Walking = Step.Fighter;
+		WalkTarget = FVector(RingCenter.X + Step.TargetX, RingCenter.Y + Step.TargetY, 0.f);
+		WalkUntil = Step.Time + (Step.Value > 0.f ? Step.Value : 3.f);
+		break;
 	case EBushidoScenarioAction::Face:
 		if (const ABushidoFighter* O = F->GetOpponent())
 		{
@@ -120,6 +126,19 @@ bool FBushidoScenarioRunner::Update(float Elapsed)
 	while (NextStep < StepOrder.Num() && Scenario->Steps[StepOrder[NextStep]].Time <= Elapsed + KINDA_SMALL_NUMBER)
 	{
 		Run(Scenario->Steps[StepOrder[NextStep++]]);
+	}
+	if (Walking != INDEX_NONE)
+	{
+		ABushidoFighter* F = Get(Walking);
+		const FVector To = F ? FVector(WalkTarget.X, WalkTarget.Y, F->GetActorLocation().Z) - F->GetActorLocation() : FVector::ZeroVector;
+		if (!F || Elapsed > WalkUntil || To.Size2D() < 10.f)
+		{
+			Walking = INDEX_NONE;
+		}
+		else
+		{
+			F->AddMovementInput(To.GetSafeNormal2D(), 1.f);
+		}
 	}
 	if (Approaching != INDEX_NONE)
 	{
@@ -197,6 +216,16 @@ FBushidoScenarioResult FBushidoScenarioRunner::Evaluate(const FBushidoScenarioEx
 	}
 	case EBushidoScenarioCheck::DazeBelow: R.bPassed = F->GetDaze() < E.Value; Seen = FString::Printf(TEXT("atordoamento %.2f"), F->GetDaze()); break;
 	case EBushidoScenarioCheck::DazeAbove: R.bPassed = F->GetDaze() > E.Value; Seen = FString::Printf(TEXT("atordoamento %.2f"), F->GetDaze()); break;
+	case EBushidoScenarioCheck::AgainstRopes: R.bPassed = F->IsAgainstRopes(); break;
+	case EBushidoScenarioCheck::NotAgainstRopes: R.bPassed = !F->IsAgainstRopes(); break;
+	case EBushidoScenarioCheck::RopeDistanceAbove:
+	{
+		const FVector D = F->GetActorLocation() - RingCenter;
+		const float ToLine = GetDefault<ABushidoGameMode>()->GetRingHalfSize() - FMath::Max(FMath::Abs(D.X), FMath::Abs(D.Y));
+		R.bPassed = ToLine > E.Value;
+		Seen = FString::Printf(TEXT("centro a %.1f cm da linha das cordas"), ToLine);
+		break;
+	}
 	case EBushidoScenarioCheck::Downed: R.bPassed = F->IsDowned(); break;
 	case EBushidoScenarioCheck::NotDowned: R.bPassed = !F->IsDowned(); break;
 	case EBushidoScenarioCheck::KnockedOut: R.bPassed = F->IsKnockedOut(); break;
