@@ -8,6 +8,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Referee/BushidoReferee.h"
 #include "UI/BushidoHUD.h"
+#include "Match/BushidoBroadcastCamera.h"
 #include "Fighters/BushidoFighterBrain.h"
 #include "Engine/Engine.h"
 #include "TimerManager.h"
@@ -76,6 +77,15 @@ void ABushidoGameMode::HandleStartingNewPlayer_Implementation(APlayerController*
 			{
 				UBushidoFighterBrain* Brain = NewObject<UBushidoFighterBrain>(Opp, TEXT("Brain"));
 				Brain->RegisterComponent();
+			}
+			if (bBroadcastCamera && GetWorld())
+			{
+				BroadcastCamera = GetWorld()->SpawnActor<ABushidoBroadcastCamera>();
+				if (BroadcastCamera)
+				{
+					BroadcastCamera->SetFighters(PlayerFighter, Opp);
+					NewPlayer->SetViewTarget(BroadcastCamera);
+				}
 			}
 			if (bUseReferee)
 			{

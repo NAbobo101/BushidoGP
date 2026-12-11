@@ -1266,6 +1266,10 @@ void ABushidoFighter::TickScenario()
 		ScenarioRunner = MakeUnique<FBushidoScenarioRunner>(Loaded, this, Opponent.Get(), Center);
 		ScenarioRunner->Setup();
 		ScenarioStart = Now;
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			PC->SetViewTarget(this); // o cenario usa a camera dele (do lutador), nao a de transmissao
+		}
 		if (CameraBoom)
 		{
 			const bool bClose = Loaded->Camera == EBushidoScenarioCamera::Close;

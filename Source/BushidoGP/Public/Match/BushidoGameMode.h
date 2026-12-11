@@ -73,6 +73,13 @@ protected:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Luta")
 	bool bAIOpponent = true;
 
+	/** Camera de transmissao (lateral, enquadra os dois). Desligada: camera atras do jogador. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Camera")
+	bool bBroadcastCamera = true;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class ABushidoBroadcastCamera> BroadcastCamera;
+
 	/** Liga o arbitro (relogio, cartoes, decisao). */
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Luta")
 	bool bUseReferee = true;
