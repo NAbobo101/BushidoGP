@@ -98,6 +98,9 @@ public:
 	/** Multiplicador dos tempos dos golpes pelo atordoamento (>= 1). */
 	float GetStrikeTimeMultiplier() const;
 
+	/** Grand Prix: entra na luta com o dano que trouxe das anteriores (cabeca, corpo, pernas). */
+	void ApplyPersistentDamage(float Head, float Body, float LegLeft, float LegRight);
+
 	/** Dano acumulado em cada perna (cenarios e testes). */
 	void SetLegDamage(float Left, float Right) { LegDamageLeft = Left; LegDamageRight = Right; }
 

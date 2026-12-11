@@ -1335,6 +1335,21 @@ void ABushidoFighter::TickRopes()
 	AddMovementInput(FVector(Push.X, Push.Y, 0.f), 1.f, true);
 }
 
+void ABushidoFighter::ApplyPersistentDamage(float Head, float Body, float LegLeft, float LegRight)
+{
+	if (!AbilitySystem)
+	{
+		return;
+	}
+	AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHeadDamageAttribute(), Head);
+	AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetBodyDamageAttribute(), Body);
+	AbilitySystem->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetLegDamageAttribute(), LegLeft + LegRight);
+	SetLegDamage(LegLeft, LegRight);
+	// Quem ja apanhou muito na cabeca entra com o queixo "aberto" (ate 0,3 de atordoamento).
+	SetDaze(FMath::Min(Head * 0.002f, 0.3f));
+	UE_LOG(LogBushido, Log, TEXT("%s: entra com dano do GP (cabeca %.0f, corpo %.0f, pernas %.0f/%.0f)"), *GetName(), Head, Body, LegLeft, LegRight);
+}
+
 float ABushidoFighter::GetDaze() const
 {
 	return Vitals ? Vitals->GetDaze() : 0.f;
