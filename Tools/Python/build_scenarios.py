@@ -107,7 +107,7 @@ def build():
              [expect(0.2, 1, "DOWNED", "B esta caido"),
               expect(3.0, 1, "HEALTH_BELOW", "o tiro de meta acertou o caido", value=20.0)],
              3.5, camera="CLOSE",
-             known_issue="BACKLOG A3: front_kick (o chute mais baixo que temos) ainda passa ~21 cm acima do corpo deitado")
+             known_issue="")
 
     # ---------------------------------------------------------------- levantar (ADR 0004)
     scenario("SC_Levantar_Costas", "Levantar de costas (inteiro)",

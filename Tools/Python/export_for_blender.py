@@ -1,0 +1,29 @@
+"""Exporta animacoes do Manny para o Blender (Art/Anims/*.fbx). Editor FECHADO; fecha sozinho.
+Uso: UnrealEditor.exe <uproject> -ExecutePythonScript="F:/BushidoGP/Tools/Python/export_for_blender.py"
+"""
+import json
+import unreal
+
+OUT = "F:/BushidoGP/Art/Anims"
+ANIMS = ["/Game/Bushido/Animations/Retargeted/MotifectCombat/front_kick_Anim"]
+REPORT = unreal.Paths.project_saved_dir() + "BushidoExportBlender.json"
+report = {"exported": [], "errors": []}
+for path in ANIMS:
+    anim = unreal.load_asset(path)
+    if not anim:
+        report["errors"].append(f"nao achei {path}")
+        continue
+    task = unreal.AssetExportTask()
+    task.set_editor_property("object", anim)
+    task.set_editor_property("filename", f"{OUT}/{anim.get_name()}.fbx")
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_identical", True)
+    task.set_editor_property("prompt", False)
+    opts = unreal.FbxExportOption()
+    opts.set_editor_property("export_preview_mesh", True)
+    opts.set_editor_property("ascii", False)
+    task.set_editor_property("options", opts)
+    ok = unreal.Exporter.run_asset_export_task(task)
+    (report["exported"] if ok else report["errors"]).append(path)
+with open(REPORT, "w", encoding="utf-8") as f:
+    json.dump(report, f, ensure_ascii=False, indent=1)

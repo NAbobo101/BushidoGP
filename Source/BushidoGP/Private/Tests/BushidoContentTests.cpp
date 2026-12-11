@@ -212,18 +212,6 @@ namespace BushidoContentTest
 				Test.AddInfo(Strike + TEXT(" posicoes: ") + BestPose);
 			}
 			const bool bHit = BushidoTest::FArena::Health(Arena.B) < Before;
-			if (Type == EBushidoStrikeType::SoccerKick && !bHit)
-			{
-				Test.AddWarning(FString::Printf(TEXT("PROBLEMA CONHECIDO (BACKLOG A3): tiro de meta passa %.0f cm do corpo - animacao de chute alto"), BestGap));
-				continue;
-			}
-			if (Type == EBushidoStrikeType::Knee && !bHit)
-			{
-				// Lacuna de conteudo conhecida: so existe a joelhada de clinch (sobe o joelho, nao avanca).
-				// Fica como aviso ate entrar uma animacao de joelhada de media distancia (docs/BACKLOG-CRIACAO.md).
-				Test.AddWarning(FString::Printf(TEXT("Knee: animacao de clinch nao alcanca a %.0f cm (faltam %.0f cm) - trocar animacao"), FightDistance, BestGap));
-				continue;
-			}
 			Test.TestTrue(Strike + TEXT(": acertou com a animacao real"), bHit);
 		}
 	}
@@ -304,11 +292,7 @@ bool FBushidoContentRealGroundTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("Luta simulada: %d botoes, %.1f s, %d knockdowns, nocaute=%d, stamina final de A %.0f"), Presses, Elapsed,
 		Knockdowns, Arena.B->IsKnockedOut() ? 1 : 0, BushidoTest::FArena::Stamina(Arena.A)));
 	TestTrue(TEXT("Oponente foi ao chao"), Knockdowns > 0);
-	if (!Arena.B->IsKnockedOut())
-	{
-		// Sem o tiro de meta acertando (BACKLOG A3), o pisao sozinho (14) nao tira a reserva (20) antes de levantar.
-		AddWarning(TEXT("PROBLEMA CONHECIDO (BACKLOG A3): luta simulada sem nocaute - depende do tiro de meta"));
-	}
+	TestTrue(TEXT("Luta termina em nocaute em menos de 2 min"), Arena.B->IsKnockedOut());
 	return true;
 }
 
