@@ -239,7 +239,11 @@ bool FBushidoContentRealStandingTest::RunTest(const FString&)
 		{ EBushidoStrikeType::BodyKick, EBushidoStrikeType::BodyKick, false }, { EBushidoStrikeType::LegKick, EBushidoStrikeType::LegKick, false },
 		{ EBushidoStrikeType::Knee, EBushidoStrikeType::Knee, false },
 	};
+	// Os dois estilos de luta (cada DataAsset tem os seus chutes): A ataca B e depois B ataca A.
+	AddInfo(TEXT("--- estilo do lutador A ---"));
 	CheckStrikes(*this, DataA, DataB, Cases);
+	AddInfo(TEXT("--- estilo do oponente ---"));
+	CheckStrikes(*this, DataB, DataA, Cases);
 	return true;
 }
 

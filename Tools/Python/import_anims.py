@@ -6,7 +6,13 @@ import unreal
 
 DEST = "/Game/Bushido/Animations/Authored"
 SKELETON = "/Game/Characters/Mannequins/Meshes/SK_Mannequin"
-ANIMS = {"soccer_kick_low": "AS_SoccerKick_Low"}  # arquivo (sem .fbx) -> nome do asset
+ANIMS = {  # arquivo (sem .fbx) -> nome do asset
+    "soccer_kick_low": "AS_SoccerKick_Low",
+    "kick_low_thai": "AS_Kick_LowThai",
+    "kick_head_round": "AS_Kick_HeadRound",
+    "kick_teep": "AS_Kick_Teep",
+    "kick_oblique": "AS_Kick_Oblique",
+}
 REPORT = unreal.Paths.project_saved_dir() + "BushidoAnimImport.json"
 
 report = {"imported": [], "errors": []}

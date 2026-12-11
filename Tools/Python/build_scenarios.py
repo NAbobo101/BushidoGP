@@ -216,6 +216,16 @@ def build():
               expect(4.0, 1, "NOT_AGAINST_ROPES", "a corda devolveu para dentro")],
              4.5, camera="SIDE")
 
+    # ---------------------------------------------------------------- estilos de luta (chutes)
+    scenario("SC_Estilos_Chutes", "Chutes por estilo: Muay Thai x Karate",
+             "A (Muay Thai) da chute baixo na coxa e chute no corpo; depois B (Karate) responde com chute obliquo e teep.",
+             fighter(DATA_A, -45), fighter(DATA_B, 45),
+             [step(0.3, 0, "BUTTON", "LEG_KICK"), step(2.0, 0, "BUTTON", "BODY_KICK"),
+              step(3.8, 1, "BUTTON", "LEG_KICK"), step(5.5, 1, "BUTTON", "BODY_KICK")],
+             [expect(3.5, 1, "HEALTH_BELOW", "os chutes do Muay Thai acertaram (8 + 11)", value=85.0),
+              expect(7.2, 0, "HEALTH_BELOW", "os chutes do Karate acertaram (7 + 9)", value=88.0)],
+             7.5, camera="CLOSE")
+
     # ---------------------------------------------------------------- IA
     scenario("SC_IA_x_IA", "IA contra IA",
              "Os dois lutadores controlados pela IA (UBushidoFighterBrain): encurtam, golpeiam, defendem, recuam sem gas.",

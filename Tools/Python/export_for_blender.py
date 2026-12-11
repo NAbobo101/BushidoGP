@@ -5,7 +5,8 @@ import json
 import unreal
 
 OUT = "F:/BushidoGP/Art/Anims"
-ANIMS = ["/Game/Bushido/Animations/Retargeted/MotifectCombat/front_kick_Anim"]
+MC = "/Game/Bushido/Animations/Retargeted/MotifectCombat"
+ANIMS = [f"{MC}/front_kick_Anim", f"{MC}/roundhouse_kick_right_Anim", f"{MC}/side_kick_right_Anim"]
 REPORT = unreal.Paths.project_saved_dir() + "BushidoExportBlender.json"
 report = {"exported": [], "errors": []}
 for path in ANIMS:
