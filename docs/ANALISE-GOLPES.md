@@ -10,7 +10,7 @@ Gerado por `Tools/Python/audit_strikes.py`. Referência = como o golpe é feito 
 | Base | LegKick | `AM_LegKick` | 4/7 | 0.3 s | 110 cm | 42 cm | 93° | 4 cm | não |
 | Base | Knee | `AM_Knee_Mid` | 6/6 | 0.26 s | 102 cm | 40 cm | 0° | 4 cm | sim |
 | Base | SoccerKick | `AM_SoccerKick_Low` | 6/6 | 0.35 s | 30 cm | 46 cm | 30° | 11 cm | sim |
-| Base | Stomp | `AM_Stomp` | 5/6 | 0.4 s | 14 cm | 36 cm | 5° | 0 cm | não |
+| Base | Stomp | `AM_Stomp_Down` | 6/6 | 0.4 s | 15 cm | 21 cm | 31° | 10 cm | sim |
 | MuayThai | LegKick | `AM_Kick_LowThai` | 7/7 | 0.3 s | 57 cm | 21 cm | 79° | 10 cm | sim |
 | Karate | BodyKick | `AM_Kick_Teep` | 7/7 | 0.3 s | 98 cm | 21 cm | 4° | 10 cm | sim |
 | Karate | LegKick | `AM_Kick_Oblique` | 6/7 | 0.28 s | 58 cm | 21 cm | 77° | 10 cm | sim |
@@ -73,14 +73,14 @@ Técnica: tiro de meta: passo de entrada, perna balanca de tras para a frente re
 - ✅ pelvis nao desliza (sem root motion): 11 cm
 - ✅ volta a guarda antes do fim da acao: acao termina em 1.93s de 6.63s
 
-## Base — Stomp (`AM_Stomp`)
+## Base — Stomp (`AM_Stomp_Down`)
 Técnica: pisao: joelho sobe alto e o calcanhar desce na vertical sobre o corpo/cabeca do caido.
 - ✅ tempo ate o impacto: 0.40s (ref 0.30-0.55)
-- ✅ altura do impacto: 14 cm (ref 5-35)
-- ✅ rotacao do quadril: 5 graus (ref 0-45)
-- ✅ lateral do impacto: -5 cm do eixo
-- ✅ pelvis nao desliza (sem root motion): 0 cm
-- ❌ volta a guarda antes do fim da acao: acao termina em 1.47s de 6.63s
+- ✅ altura do impacto: 15 cm (ref 5-35)
+- ✅ rotacao do quadril: 31 graus (ref 0-45)
+- ✅ lateral do impacto: -30 cm do eixo
+- ✅ pelvis nao desliza (sem root motion): 10 cm
+- ✅ volta a guarda antes do fim da acao: acao termina em 1.85s de 6.63s
 
 ## MuayThai — LegKick (`AM_Kick_LowThai`)
 Técnica: chute baixo na coxa/panturrilha: pivo, quadril vira, canela desce na coxa; guarda alta.

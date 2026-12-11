@@ -29,7 +29,7 @@ LAB = {
     "AM_Cross_R":        {"base": "AS_Cross-R", "guard": "l", "hip": -60, "drift": 8},
     "AM_BodyKick":       {"base": "muay_thai_body_kick_Anim", "guard": "l", "hip": 70, "drift": 10, "kick": "r"},
     "AM_Knee_Mid":       {"base": "knee_strike_Anim", "guard": None, "hip": 0, "drift": 8},
-    "AM_Stomp":          {"base": "tkd_axe_kick_Anim", "guard": "l", "hip": 0, "drift": 12},
+    "AM_Stomp_Down":     {"base": "stomp_down", "guard": "l", "hip": 0, "drift": 10},
     "AM_SoccerKick_Low": {"base": "soccer_kick_low", "guard": None, "hip": 35, "drift": 10, "kick": "r"},
     "AM_Kick_LowThai":   {"base": "kick_low_thai", "guard": "r", "hip": 0, "drift": 10},
     "AM_Kick_Teep":      {"base": "kick_teep", "guard": "l", "hip": 0, "drift": 10},
@@ -86,7 +86,9 @@ def refine(montage, cfg, timing):
 
     def frame_of(t):
         return max(first, min(last, int(round(first + t * fps))))
-    f0, fi, fend = frame_of(timing["inicio_anim"]), frame_of(timing["pico_anim"]), frame_of(timing["fim_anim"])
+    # tempos medidos na animacao base (a auditoria grava base_* quando a montagem ja usa a versao do laboratorio)
+    pre = "base_" if "base_pico_anim" in timing else ""
+    f0, fi, fend = (frame_of(timing[pre + k]) for k in ("inicio_anim", "pico_anim", "fim_anim"))
     fend = max(fend, fi + 3)
 
     # Amostra o original (mundo) antes de mexer.
