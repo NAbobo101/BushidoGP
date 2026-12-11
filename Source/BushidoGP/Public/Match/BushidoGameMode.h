@@ -68,6 +68,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Luta")
 	FBushidoMatchSettings MatchSettings;
 
+	/** O oponente de treino luta (IA). Desligado: fica parado (saco de pancada). */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Luta")
+	bool bAIOpponent = true;
+
 	/** Liga o arbitro (relogio, cartoes, decisao). */
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Luta")
 	bool bUseReferee = true;

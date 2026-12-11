@@ -145,6 +145,12 @@ public:
 	/** Chamado pela ability quando um golpe sai. */
 	void NotifyStrikeThrown() { OnStrikeThrown.Broadcast(this); }
 
+	/** Golpe em andamento (abilities ativas). */
+	bool IsStrikingNow() const { return IsStriking(); }
+
+	/** Anda em relacao ao oponente pelo mesmo caminho do controle (X frente, Y direita). */
+	void ApplyMoveInput(const FVector2D& Axis);
+
 	/** Intervalo entre rounds / fim de luta: nao golpeia nem anda. */
 	void SetRoundBreak(bool bBreak);
 

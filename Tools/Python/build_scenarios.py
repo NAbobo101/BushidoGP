@@ -216,6 +216,15 @@ def build():
               expect(4.0, 1, "NOT_AGAINST_ROPES", "a corda devolveu para dentro")],
              4.5, camera="SIDE")
 
+    # ---------------------------------------------------------------- IA
+    scenario("SC_IA_x_IA", "IA contra IA",
+             "Os dois lutadores controlados pela IA (UBushidoFighterBrain): encurtam, golpeiam, defendem, recuam sem gas.",
+             fighter(DATA_A, -120, ai=True), fighter(DATA_B, 120, ai=True),
+             [],
+             [expect(15.0, 0, "HEALTH_BELOW", "A apanhou", value=100.0),
+              expect(15.0, 1, "HEALTH_BELOW", "B apanhou", value=100.0)],
+             16.0, camera="SIDE")
+
     # ---------------------------------------------------------------- em pe
     scenario("SC_Combo_Buffer", "Jab + direto pelo buffer",
              "A aperta jab e, antes de terminar, o direto: o direto sai pelo buffer.",

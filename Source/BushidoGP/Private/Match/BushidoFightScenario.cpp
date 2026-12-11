@@ -6,6 +6,7 @@
 #include "Fighters/BushidoFighter.h"
 #include "Fighters/BushidoVitalsAttributeSet.h"
 #include "Match/BushidoGameMode.h"
+#include "Fighters/BushidoFighterBrain.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -41,6 +42,16 @@ void FBushidoScenarioRunner::Apply(const FBushidoScenarioFighter& S, ABushidoFig
 	ASC->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetHeadDamageAttribute(), S.HeadDamage);
 	ASC->SetNumericAttributeBase(UBushidoVitalsAttributeSet::GetBodyDamageAttribute(), S.BodyDamage);
 	Fighter->SetLegDamage(S.LegLeftDamage, S.LegRightDamage);
+	UBushidoFighterBrain* Brain = Fighter->FindComponentByClass<UBushidoFighterBrain>();
+	if (S.bAI && !Brain)
+	{
+		Brain = NewObject<UBushidoFighterBrain>(Fighter, TEXT("Brain"));
+		Brain->RegisterComponent();
+	}
+	else if (!S.bAI && Brain)
+	{
+		Brain->DestroyComponent();
+	}
 	Fighter->SetDaze(S.Daze);
 	(void)V;
 	(void)Other;

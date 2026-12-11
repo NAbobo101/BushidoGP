@@ -96,6 +96,10 @@ struct FBushidoScenarioFighter
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dano acumulado", meta = (ClampMin = "0", ClampMax = "1"))
 	float Daze = 0.f;
 
+	/** Lutador controlado pela IA (UBushidoFighterBrain). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cenario")
+	bool bAI = false;
+
 	/** Comeca caido (queda pelo dano acumulado acima). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cenario")
 	bool bStartDowned = false;

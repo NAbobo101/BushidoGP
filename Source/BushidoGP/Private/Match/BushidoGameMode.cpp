@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Referee/BushidoReferee.h"
+#include "Fighters/BushidoFighterBrain.h"
 #include "Engine/Engine.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -69,6 +70,11 @@ void ABushidoGameMode::HandleStartingNewPlayer_Implementation(APlayerController*
 			Opp->SetOpponent(PlayerFighter);
 			PlayerFighter->OnKnockedOut.AddUObject(this, &ABushidoGameMode::HandleKnockout);
 			Opp->OnKnockedOut.AddUObject(this, &ABushidoGameMode::HandleKnockout);
+			if (bAIOpponent && !Opp->FindComponentByClass<UBushidoFighterBrain>())
+			{
+				UBushidoFighterBrain* Brain = NewObject<UBushidoFighterBrain>(Opp, TEXT("Brain"));
+				Brain->RegisterComponent();
+			}
 			if (bUseReferee)
 			{
 				Referee = NewObject<UBushidoReferee>(this);

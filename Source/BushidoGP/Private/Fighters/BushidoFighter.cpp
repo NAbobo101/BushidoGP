@@ -97,6 +97,8 @@ ABushidoFighter::ABushidoFighter()
 	CameraBoom->SetRelativeRotation(FRotator(-12.f, 0.f, 0.f));
 	CameraBoom->bUsePawnControlRotation = false;
 	CameraBoom->bEnableCameraLag = true;
+	// Camera de luta nao colide com o ringue (postes/tablado empurravam a camera para dentro da geometria).
+	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->CameraLagSpeed = 8.f;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
@@ -1165,13 +1167,19 @@ void ABushidoFighter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 
 void ABushidoFighter::Input_Move(const FInputActionValue& Value)
 {
+	const FVector2D Stick = Value.Get<FVector2D>(); // (direita, frente)
+	ApplyMoveInput(FVector2D(Stick.Y, Stick.X));
+}
+
+void ABushidoFighter::ApplyMoveInput(const FVector2D& Axis)
+{
 	if (IsDowned() || GetUpPhase == EBushidoGetUpPhase::Rising || (AbilitySystem && AbilitySystem->HasMatchingGameplayTag(BushidoTags::State_RoundBreak)))
 	{
 		return;
 	}
-	const FVector2D Axis = Value.Get<FVector2D>();
-	AddMovementInput(GetActorForwardVector(), Axis.Y);
-	AddMovementInput(GetActorRightVector(), Axis.X);
+	// Axis = (frente, direita) em relacao ao lutador; o controle chega como (direita, frente) e e convertido em Input_Move.
+	AddMovementInput(GetActorForwardVector(), Axis.X);
+	AddMovementInput(GetActorRightVector(), Axis.Y);
 }
 
 void ABushidoFighter::Input_GuardHighStarted() { SetGuardTag(BushidoTags::State_Guard_High, true); }
