@@ -6,6 +6,7 @@
 #include "Fighters/BushidoFighterData.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "Referee/BushidoReferee.h"
 #include "Engine/Engine.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -68,6 +69,13 @@ void ABushidoGameMode::HandleStartingNewPlayer_Implementation(APlayerController*
 			Opp->SetOpponent(PlayerFighter);
 			PlayerFighter->OnKnockedOut.AddUObject(this, &ABushidoGameMode::HandleKnockout);
 			Opp->OnKnockedOut.AddUObject(this, &ABushidoGameMode::HandleKnockout);
+			if (bUseReferee)
+			{
+				Referee = NewObject<UBushidoReferee>(this);
+				Referee->Init(PlayerFighter, Opp, MatchSettings, RingCenter);
+				Referee->OnDecision.AddUObject(this, &ABushidoGameMode::HandleDecision);
+				GetWorldTimerManager().SetTimer(RefereeTimer, this, &ABushidoGameMode::TickReferee, UBushidoReferee::Step, true);
+			}
 		}
 	}
 }
@@ -116,6 +124,30 @@ ABushidoFighter* ABushidoGameMode::SpawnOpponentFor(ABushidoFighter* PlayerFight
 		UE_LOG(LogBushido, Log, TEXT("Oponente de treino gerado: %s"), *Opp->GetName());
 	}
 	return Opp;
+}
+
+void ABushidoGameMode::TickReferee()
+{
+	if (Referee)
+	{
+		Referee->Tick(UBushidoReferee::Step);
+	}
+}
+
+void ABushidoGameMode::HandleDecision(const FBushidoDecision& Decision)
+{
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, RestartDelay, FColor::Yellow, FString::Printf(TEXT("DECISAO DOS JUIZES: vence %s (%.0f x %.0f) - %s"),
+			Decision.Winner == 0 ? TEXT("o jogador") : TEXT("o oponente"), Decision.ScoreA, Decision.ScoreB, *Decision.Reason));
+	}
+	if (UWorld* World = GetWorld(); World && !RestartTimer.IsValid())
+	{
+		World->GetTimerManager().SetTimer(RestartTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+		}), FMath::Max(RestartDelay, 0.5f), false);
+	}
 }
 
 void ABushidoGameMode::HandleKnockout(ABushidoFighter* Loser)

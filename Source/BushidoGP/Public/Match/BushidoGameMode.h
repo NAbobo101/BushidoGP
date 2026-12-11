@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "Match/BushidoRingTypes.h"
+#include "Referee/BushidoMatchRules.h"
 #include "BushidoGameMode.generated.h"
 
 class ABushidoFighter;
@@ -63,6 +64,21 @@ public:
 	}
 
 protected:
+	/** Regras da luta (relogio 10/5/5, cartao amarelo, juizes, reset de centro). */
+	UPROPERTY(EditDefaultsOnly, Category = "Bushido|Luta")
+	FBushidoMatchSettings MatchSettings;
+
+	/** Liga o arbitro (relogio, cartoes, decisao). */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido|Luta")
+	bool bUseReferee = true;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UBushidoReferee> Referee;
+
+	FTimerHandle RefereeTimer;
+	void TickReferee();
+	void HandleDecision(const FBushidoDecision& Decision);
+
 	/** Gera um oponente parado (sem IA ainda) para treino no greybox. */
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Bushido")
 	bool bSpawnTrainingOpponent = true;

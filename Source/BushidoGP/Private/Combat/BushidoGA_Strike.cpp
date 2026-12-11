@@ -35,6 +35,7 @@ UBushidoGA_Strike::UBushidoGA_Strike()
 	ActivationBlockedTags.AddTag(BushidoTags::State_Stunned);
 	ActivationBlockedTags.AddTag(BushidoTags::State_KnockedOut);
 	ActivationBlockedTags.AddTag(BushidoTags::State_GetUp_Rising);
+	ActivationBlockedTags.AddTag(BushidoTags::State_RoundBreak);
 	// Um golpe por vez (tags nativas, sem busca por nome durante o carregamento do modulo).
 	for (const FGameplayTag& Tag : { FGameplayTag(BushidoTags::Ability_Strike_Punch_Jab), FGameplayTag(BushidoTags::Ability_Strike_Punch_Cross),
 		FGameplayTag(BushidoTags::Ability_Strike_Kick_Body), FGameplayTag(BushidoTags::Ability_Strike_Kick_Leg), FGameplayTag(BushidoTags::Ability_Strike_Knee),
@@ -105,6 +106,10 @@ void UBushidoGA_Strike::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
 	ABushidoFighter* Fighter = Cast<ABushidoFighter>(GetAvatarActorFromActorInfo());
 	ActiveSpec = GetSpecFor(Fighter);
 	bHasHit = false;
+	if (Fighter)
+	{
+		Fighter->NotifyStrikeThrown();
+	}
 	if (Fighter)
 	{
 		// Grogue: o golpe sai mais lento (tempos de jogo maiores, animacao mais lenta na mesma proporcao).

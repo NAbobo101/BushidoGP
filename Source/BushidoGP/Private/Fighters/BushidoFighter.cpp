@@ -531,6 +531,7 @@ void ABushidoFighter::EnterDownedWithProfile(const FBushidoDamageProfile& Profil
 	{
 		PlayReaction(Data->KnockdownMontage, 1.f, Data->KnockdownStartTime);
 	}
+	OnDowned.Broadcast(this);
 	UE_LOG(LogBushido, Log, TEXT("%s: queda %s para (%.2f, %.2f) [cabeca %.0f corpo %.0f perna E %.0f D %.0f]%s"), *GetName(),
 		*UEnum::GetValueAsString(FallPlan.Kind), FallPlan.LocalDirection.X, FallPlan.LocalDirection.Y,
 		Profile.Head, Profile.Body, Profile.LegLeft, Profile.LegRight, bRagdoll ? TEXT(" (fisica)") : TEXT(""));
@@ -1062,6 +1063,9 @@ FBushidoHitOutcome ABushidoFighter::ReceiveHit(ABushidoFighter* Attacker, const 
 		}
 	}
 
+	OnHitReceived.Broadcast(this, Attacker, Outcome.Damage, Spec.Region.MatchesTagExact(BushidoTags::Damage_Region_Head),
+		Spec.Region.MatchesTagExact(BushidoTags::Damage_Region_Leg));
+
 	if (bLegsGiveOut && !IsDowned() && !IsKnockedOut())
 	{
 		const float Before = Vitals->GetHealth();
@@ -1161,7 +1165,7 @@ void ABushidoFighter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 
 void ABushidoFighter::Input_Move(const FInputActionValue& Value)
 {
-	if (IsDowned() || GetUpPhase == EBushidoGetUpPhase::Rising)
+	if (IsDowned() || GetUpPhase == EBushidoGetUpPhase::Rising || (AbilitySystem && AbilitySystem->HasMatchingGameplayTag(BushidoTags::State_RoundBreak)))
 	{
 		return;
 	}
@@ -1262,6 +1266,16 @@ void ABushidoFighter::TickScenario()
 		}
 	}
 #endif
+}
+
+void ABushidoFighter::SetRoundBreak(bool bBreak)
+{
+	SetLooseTag(BushidoTags::State_RoundBreak, bBreak);
+	if (bBreak)
+	{
+		SetGuard(false, false);
+		InputBuffer.Clear();
+	}
 }
 
 bool ABushidoFighter::IsAgainstRopes() const

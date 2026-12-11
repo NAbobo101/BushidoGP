@@ -23,6 +23,7 @@ struct FInputActionValue;
 struct FOnAttributeChangeData;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FBushidoFighterEvent, class ABushidoFighter* /*Fighter*/);
+DECLARE_MULTICAST_DELEGATE_FiveParams(FBushidoHitEvent, class ABushidoFighter* /*Defender*/, class ABushidoFighter* /*Attacker*/, float /*Damage*/, bool /*bHead*/, bool /*bLeg*/);
 
 /**
  * Lutador do BUSHIDO GP: ACharacter + GAS.
@@ -135,6 +136,17 @@ public:
 
 	/** Disparado quando o lutador e nocauteado (Health zerada estando caido). */
 	FBushidoFighterEvent OnKnockedOut;
+
+	/** Eventos para o arbitro/juizes. */
+	FBushidoFighterEvent OnStrikeThrown;
+	FBushidoFighterEvent OnDowned;
+	FBushidoHitEvent OnHitReceived;
+
+	/** Chamado pela ability quando um golpe sai. */
+	void NotifyStrikeThrown() { OnStrikeThrown.Broadcast(this); }
+
+	/** Intervalo entre rounds / fim de luta: nao golpeia nem anda. */
+	void SetRoundBreak(bool bBreak);
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual ~ABushidoFighter() override;
