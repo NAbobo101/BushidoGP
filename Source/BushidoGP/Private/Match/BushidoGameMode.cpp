@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
 #include "Referee/BushidoReferee.h"
+#include "UI/BushidoHUD.h"
 #include "Fighters/BushidoFighterBrain.h"
 #include "Engine/Engine.h"
 #include "TimerManager.h"
@@ -15,6 +16,7 @@
 ABushidoGameMode::ABushidoGameMode()
 {
 	DefaultPawnClass = ABushidoFighter::StaticClass();
+	HUDClass = ABushidoHUD::StaticClass();
 }
 
 UClass* ABushidoGameMode::ResolveFighterClass() const

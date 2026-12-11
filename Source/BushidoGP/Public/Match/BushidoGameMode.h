@@ -53,6 +53,7 @@ protected:
 
 public:
 	const FVector& GetRingCenter() const { return RingCenter; }
+	const class UBushidoReferee* GetReferee() const { return Referee; }
 	float GetRingHalfSize() const { return RingInnerHalfSize; }
 	const FBushidoRopeSettings& GetRopeSettings() const { return Ropes; }
 

@@ -42,6 +42,7 @@ namespace
 	// Ex.: bushido.Demo.Strike 2 (chute no corpo). Usado para tirar print e conferir animacao sem controle na mao.
 	TAutoConsoleVariable<int32> CVarDemoStrike(TEXT("bushido.Demo.Strike"), -1,
 		TEXT("Golpe repetido pelo lutador do jogador (0 Jab, 1 Cross, 2 BodyKick, 3 LegKick, 4 Knee, 5 SoccerKick, 6 Stomp, 7 Upkick; -1 desliga)."));
+	TAutoConsoleVariable<int32> CVarDebugText(TEXT("bushido.Debug.Text"), 0, TEXT("1 = texto de debug dos vitais na tela (o HUD ja mostra o essencial)."));
 	TAutoConsoleVariable<float> CVarDemoInterval(TEXT("bushido.Demo.Interval"), 2.f, TEXT("Segundos entre os golpes de demonstracao."));
 	TAutoConsoleVariable<int32> CVarDemoKnockdown(TEXT("bushido.Demo.Knockdown"), 0, TEXT("1 = derruba o oponente do jogador quando ele estiver firme de novo (ver queda e levantar)."));
 	TAutoConsoleVariable<int32> CVarDemoFallProfile(TEXT("bushido.Demo.FallProfile"), -1,
@@ -423,7 +424,8 @@ void ABushidoFighter::TickStaminaRegen()
 	}
 
 #if !UE_BUILD_SHIPPING
-	if (GEngine && IsLocallyControlled())
+	static IConsoleVariable* DebugText = IConsoleManager::Get().FindConsoleVariable(TEXT("bushido.Debug.Text"));
+	if (GEngine && IsLocallyControlled() && DebugText && DebugText->GetInt() > 0)
 	{
 		FString State = IsKnockedOut() ? TEXT(" [NOCAUTE]") : IsDowned() ? TEXT(" [CAIDO]")
 			: AbilitySystem->HasMatchingGameplayTag(BushidoTags::State_Guard_High) ? TEXT(" [GUARDA ALTA]")

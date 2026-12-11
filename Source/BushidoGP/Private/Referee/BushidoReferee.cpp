@@ -174,12 +174,5 @@ void UBushidoReferee::Tick(float DeltaSeconds)
 		ResetToCenter();
 	}
 
-#if !UE_BUILD_SHIPPING
-	if (GEngine)
-	{
-		GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), Step * 2.f, FColor::White,
-			FString::Printf(TEXT("%s   |   cartoes A %d  B %d   |   juizes A %.0f  B %.0f"), *FBushidoMatchClock::Describe(Clock),
-				StatsA.YellowCards, StatsB.YellowCards, FBushidoRefereeRules::Score(StatsA, Settings), FBushidoRefereeRules::Score(StatsB, Settings)));
-	}
-#endif
+	// Relogio, cartoes e placar ficam no HUD (ABushidoHUD).
 }
