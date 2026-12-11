@@ -50,6 +50,12 @@ EBushidoStrikeType FBushidoInputRules::ResolveContextualStrike(EBushidoStrikeTyp
 		{
 			return EBushidoStrikeType::SoccerKick;
 		}
+		// Socos (inclusive gancho/uppercut) viram soco de cima no caido (ADR 0010).
+		if (Requested == EBushidoStrikeType::Jab || Requested == EBushidoStrikeType::Cross
+			|| Requested == EBushidoStrikeType::Hook || Requested == EBushidoStrikeType::Uppercut)
+		{
+			return EBushidoStrikeType::GroundPunch;
+		}
 	}
 	return Requested;
 }

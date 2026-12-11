@@ -79,6 +79,8 @@ public:
 	TSoftObjectPtr<UAnimMontage> ElbowMontage;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
 	TSoftObjectPtr<UAnimMontage> HighKickMontage;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
+	TSoftObjectPtr<UAnimMontage> GroundPunchMontage;
 
 	/** Substitui o frame data padrao (C++) de um golpe. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Golpes")
@@ -143,6 +145,7 @@ public:
 		case EBushidoStrikeType::Uppercut: return UppercutMontage;
 		case EBushidoStrikeType::Elbow: return ElbowMontage;
 		case EBushidoStrikeType::HighKick: return HighKickMontage;
+		case EBushidoStrikeType::GroundPunch: return GroundPunchMontage;
 		default: return JabMontage;
 		}
 	}

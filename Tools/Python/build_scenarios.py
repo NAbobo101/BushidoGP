@@ -100,6 +100,16 @@ def build():
               expect(3.0, 1, "HEALTH_BELOW", "o pisao acertou o caido", value=20.0)],
              3.5, camera="CLOSE")
 
+    scenario("SC_Soco_No_Caido", "Soco de cima no caido (ADR 0010)",
+             "B comeca caido. A anda ate o corpo e aperta jab duas vezes: viram socos de cima (agacha e desce o punho).",
+             fighter(DATA_A, -60), fighter(DATA_B, 40, head_damage=30.0, start_downed=True),
+             [step(0.3, 0, "APPROACH", value=55.0), step(1.6, 0, "FACE"), step(1.7, 0, "BUTTON", "JAB"),
+              step(2.9, 0, "BUTTON", "CROSS")],
+             [expect(0.2, 1, "DOWNED", "B esta caido"),
+              expect(2.8, 1, "HEALTH_BELOW", "o primeiro soco de cima acertou o caido", value=20.0),
+              expect(3.7, 1, "HEALTH_BELOW", "os dois socos acertaram antes de levantar (8 + 8)", value=12.0)],
+             4.3, camera="CLOSE")
+
     scenario("SC_TiroDeMeta", "Tiro de meta no caido",
              "B comeca caido. A anda ate o corpo e aperta chute no corpo: vira tiro de meta.",
              fighter(DATA_A, -60), fighter(DATA_B, 40, head_damage=30.0, start_downed=True),

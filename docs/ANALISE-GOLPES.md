@@ -14,6 +14,7 @@ Gerado por `Tools/Python/audit_strikes.py`. Referência = como o golpe é feito 
 | Base | Hook | `AM_Hook_L` | 7/7 | 0.23 s | 144 cm | 21 cm | 46° | 5 cm | sim |
 | Base | Uppercut | `AM_Uppercut_R` | 7/7 | 0.23 s | 151 cm | 21 cm | 67° | 10 cm | sim |
 | Base | Elbow | `AM_Elbow_R` | 7/7 | 0.27 s | 138 cm | 21 cm | 47° | 5 cm | sim |
+| Base | GroundPunch | `AM_Ground_Punch` | 7/7 | 0.26 s | 38 cm | 21 cm | 0° | 6 cm | sim |
 | Base | HighKick | `AM_Kick_HeadRound` | 7/7 | 0.39 s | 149 cm | 21 cm | 96° | 13 cm | sim |
 | Karate | BodyKick | `AM_Kick_Teep` | 7/7 | 0.3 s | 100 cm | 21 cm | 0° | 12 cm | sim |
 | Karate | LegKick | `AM_Kick_Oblique` | 7/7 | 0.28 s | 56 cm | 21 cm | 53° | 12 cm | sim |
@@ -114,6 +115,16 @@ Técnica: cotovelada: curta, o cotovelo corta na horizontal ou de cima para baix
 - ✅ lateral do impacto: 11 cm do eixo
 - ✅ pelvis nao desliza (sem root motion): 5 cm
 - ✅ volta a guarda antes do fim da acao: acao termina em 1.15s de 6.63s
+
+## Base — GroundPunch (`AM_Ground_Punch`)
+Técnica: soco de cima no caido: agacha sobre o caido, tronco inclina, o punho de tras desce de cima para baixo no rosto; a outra mao guarda; volta a base.
+- ✅ tempo ate o impacto: 0.26s (ref 0.18-0.34)
+- ✅ altura do impacto: 38 cm (ref 15-50)
+- ✅ guarda (mao livre no rosto): 21 cm da cabeca
+- ✅ rotacao do quadril: 0 graus (ref 0-60)
+- ✅ lateral do impacto: -10 cm do eixo
+- ✅ pelvis nao desliza (sem root motion): 6 cm
+- ✅ volta a guarda antes do fim da acao: acao termina em 1.10s de 1.43s
 
 ## Base — HighKick (`AM_Kick_HeadRound`)
 Técnica: chute alto: pivo no pe de apoio, quadril vira por cima, canela/peito do pe na cabeca; braco do lado que chuta desce, a outra mao no rosto.

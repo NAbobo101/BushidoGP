@@ -282,6 +282,7 @@ bool FBushidoContentRealGroundTest::RunTest(const FString&)
 	}
 	const FCase Cases[] = {
 		{ EBushidoStrikeType::Stomp, EBushidoStrikeType::LegKick, true }, { EBushidoStrikeType::SoccerKick, EBushidoStrikeType::BodyKick, true },
+		{ EBushidoStrikeType::GroundPunch, EBushidoStrikeType::Jab, true },
 	};
 	CheckStrikes(*this, DataA, DataB, Cases);
 

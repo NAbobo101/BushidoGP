@@ -41,7 +41,7 @@ namespace
 	// Demonstracao/captura: o lutador do jogador repete um golpe sozinho (indice do EBushidoStrikeType; -1 desliga).
 	// Ex.: bushido.Demo.Strike 2 (chute no corpo). Usado para tirar print e conferir animacao sem controle na mao.
 	TAutoConsoleVariable<int32> CVarDemoStrike(TEXT("bushido.Demo.Strike"), -1,
-		TEXT("Golpe repetido pelo lutador do jogador (0 Jab, 1 Cross, 2 BodyKick, 3 LegKick, 4 Knee, 5 SoccerKick, 6 Stomp, 7 Upkick, 8 Hook, 9 Uppercut, 10 Elbow, 11 HighKick; -1 desliga)."));
+		TEXT("Golpe repetido pelo lutador do jogador (0 Jab, 1 Cross, 2 BodyKick, 3 LegKick, 4 Knee, 5 SoccerKick, 6 Stomp, 7 Upkick, 8 Hook, 9 Uppercut, 10 Elbow, 11 HighKick, 12 GroundPunch; -1 desliga)."));
 	TAutoConsoleVariable<int32> CVarDebugText(TEXT("bushido.Debug.Text"), 0, TEXT("1 = texto de debug dos vitais na tela (o HUD ja mostra o essencial)."));
 	TAutoConsoleVariable<float> CVarDemoInterval(TEXT("bushido.Demo.Interval"), 2.f, TEXT("Segundos entre os golpes de demonstracao."));
 	TAutoConsoleVariable<int32> CVarDemoKnockdown(TEXT("bushido.Demo.Knockdown"), 0, TEXT("1 = derruba o oponente do jogador quando ele estiver firme de novo (ver queda e levantar)."));
@@ -132,6 +132,7 @@ FGameplayTag ABushidoFighter::GetStrikeTag(EBushidoStrikeType Type)
 	case EBushidoStrikeType::Uppercut: return BushidoTags::Ability_Strike_Punch_Uppercut;
 	case EBushidoStrikeType::Elbow: return BushidoTags::Ability_Strike_Elbow;
 	case EBushidoStrikeType::HighKick: return BushidoTags::Ability_Strike_Kick_High;
+	case EBushidoStrikeType::GroundPunch: return BushidoTags::Ability_Strike_GroundPunch;
 	default: return BushidoTags::Ability_Strike_Punch_Jab;
 	}
 }
@@ -258,7 +259,8 @@ void ABushidoFighter::InitializeAbilitySystem()
 			Abilities = { UBushidoGA_Jab::StaticClass(), UBushidoGA_Cross::StaticClass(), UBushidoGA_BodyKick::StaticClass(),
 				UBushidoGA_LegKick::StaticClass(), UBushidoGA_Knee::StaticClass(), UBushidoGA_SoccerKick::StaticClass(),
 				UBushidoGA_Stomp::StaticClass(), UBushidoGA_Upkick::StaticClass(), UBushidoGA_Hook::StaticClass(),
-				UBushidoGA_Uppercut::StaticClass(), UBushidoGA_Elbow::StaticClass(), UBushidoGA_HighKick::StaticClass() };
+				UBushidoGA_Uppercut::StaticClass(), UBushidoGA_Elbow::StaticClass(), UBushidoGA_HighKick::StaticClass(),
+				UBushidoGA_GroundPunch::StaticClass() };
 		}
 		for (const TSubclassOf<UBushidoGameplayAbility>& AbilityClass : Abilities)
 		{
@@ -376,7 +378,7 @@ void ABushidoFighter::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	if (const int32 Demo = CVarDemoStrike.GetValueOnGameThread(); Demo >= 0 && Demo <= static_cast<int32>(EBushidoStrikeType::HighKick) && IsPlayerControlled())
+	if (const int32 Demo = CVarDemoStrike.GetValueOnGameThread(); Demo >= 0 && Demo <= static_cast<int32>(EBushidoStrikeType::GroundPunch) && IsPlayerControlled())
 	{
 		UWorld* World = GetWorld();
 		World->GetWorldSettings()->SetTimeDilation(FMath::Clamp(CVarDemoTimeDilation.GetValueOnGameThread(), 0.05f, 1.f));

@@ -73,3 +73,4 @@ UCLASS() class BUSHIDOGP_API UBushidoGA_Hook : public UBushidoGA_Strike { GENERA
 UCLASS() class BUSHIDOGP_API UBushidoGA_Uppercut : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_Uppercut(); };
 UCLASS() class BUSHIDOGP_API UBushidoGA_Elbow : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_Elbow(); };
 UCLASS() class BUSHIDOGP_API UBushidoGA_HighKick : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_HighKick(); };
+UCLASS() class BUSHIDOGP_API UBushidoGA_GroundPunch : public UBushidoGA_Strike { GENERATED_BODY() public: UBushidoGA_GroundPunch(); };

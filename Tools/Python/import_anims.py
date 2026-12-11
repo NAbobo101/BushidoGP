@@ -13,6 +13,7 @@ ANIMS = {  # arquivo (sem .fbx) -> nome do asset
     "kick_teep": "AS_Kick_Teep",
     "kick_oblique": "AS_Kick_Oblique",
     "stomp_down": "AS_Stomp_Down",
+    "ground_punch": "AS_Ground_Punch",
 }
 # versoes corrigidas pelo laboratorio de golpes (Tools/Blender/strike_lab.py): lab_AM_X.fbx -> AS_Lab_X
 import glob as _glob

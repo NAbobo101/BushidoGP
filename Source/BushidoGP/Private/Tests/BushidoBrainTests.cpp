@@ -42,6 +42,8 @@ bool FBushidoBrainRulesTest::RunTest(const FString&)
 	In.bOpponentStriking = false; In.bOpponentDowned = true; In.Distance = 70.f; In.PickRoll = 0.2f;
 	const FBushidoBrainOutput Finish = FBushidoBrainRules::Decide(In, S);
 	TestTrue(TEXT("Oponente caido: chuta (vira pisao/tiro de meta)"), Finish.bStrike && (Finish.Strike == EBushidoStrikeType::LegKick || Finish.Strike == EBushidoStrikeType::BodyKick));
+	In.PickRoll = 0.9f;
+	TestTrue(TEXT("Oponente caido: as vezes soca (vira soco de cima)"), FBushidoBrainRules::Decide(In, S).Strike == EBushidoStrikeType::Jab);
 
 	In.bOpponentDowned = false; In.bAgainstRopes = true; In.Distance = 85.f; In.StrikeRoll = 0.9f;
 	TestTrue(TEXT("Nas cordas: sai de lado"), FMath::Abs(FBushidoBrainRules::Decide(In, S).Move.Y) > 0.5f);

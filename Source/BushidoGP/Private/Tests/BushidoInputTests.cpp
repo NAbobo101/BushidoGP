@@ -19,7 +19,9 @@ bool FBushidoInputContextTest::RunTest(const FString&)
 	TestTrue(TEXT("Em pe, sem contexto: chute baixo e chute baixo"), R(E::LegKick, false, false) == E::LegKick);
 	TestTrue(TEXT("Oponente caido: chute baixo vira pisao"), R(E::LegKick, false, true) == E::Stomp);
 	TestTrue(TEXT("Oponente caido: chute no corpo vira tiro de meta"), R(E::BodyKick, false, true) == E::SoccerKick);
-	TestTrue(TEXT("Oponente caido: jab continua jab"), R(E::Jab, false, true) == E::Jab);
+	TestTrue(TEXT("Oponente caido: jab vira soco de cima"), R(E::Jab, false, true) == E::GroundPunch);
+	TestTrue(TEXT("Oponente caido: direto vira soco de cima"), R(E::Cross, false, true) == E::GroundPunch);
+	TestTrue(TEXT("Em pe, sem contexto: jab continua jab"), R(E::Jab, false, false) == E::Jab);
 	TestTrue(TEXT("Oponente caido: joelhada continua joelhada"), R(E::Knee, false, true) == E::Knee);
 	TestTrue(TEXT("Eu caido: chute vira pedalada"), R(E::BodyKick, true, false) == E::Upkick);
 	TestTrue(TEXT("Eu caido: chute baixo vira pedalada"), R(E::LegKick, true, true) == E::Upkick);
@@ -43,7 +45,8 @@ bool FBushidoInputVariantTest::RunTest(const FString&)
 	auto R = &FBushidoInputRules::ResolveContextualStrike;
 	TestTrue(TEXT("Chute alto com oponente caido vira tiro de meta"), R(V(E::BodyKick, true), false, true) == E::SoccerKick);
 	TestTrue(TEXT("Chute alto estando caido vira pedalada"), R(V(E::BodyKick, true), true, false) == E::Upkick);
-	TestTrue(TEXT("Gancho com oponente caido continua gancho (nao acerta caido)"), R(V(E::Jab, true), false, true) == E::Hook);
+	TestTrue(TEXT("Gancho com oponente caido vira soco de cima"), R(V(E::Jab, true), false, true) == E::GroundPunch);
+	TestTrue(TEXT("Cotovelada com oponente caido continua cotovelada (nao acerta caido)"), R(V(E::Knee, true), false, true) == E::Elbow);
 	return true;
 }
 
@@ -201,6 +204,12 @@ bool FBushidoInputContextWorldTest::RunTest(const FString&)
 	TestTrue(TEXT("Botao do chute no corpo com oponente caido sai"), Arena.A->HandleStrikeInput(EBushidoStrikeType::BodyKick));
 	Arena.Tick(1.0f);
 	TestTrue(TEXT("Tiro de meta nocauteia"), Arena.B->IsKnockedOut());
+
+	BushidoTest::FArena Arena3;
+	Arena3.B->EnterDowned();
+	TestTrue(TEXT("Botao do jab com oponente caido sai"), Arena3.A->HandleStrikeInput(EBushidoStrikeType::Jab));
+	Arena3.Tick(1.0f);
+	TestEqual(TEXT("Saiu o soco de cima (8), nao o jab (que nao acerta caido)"), BushidoTest::FArena::Health(Arena3.B), 12.f);
 
 	BushidoTest::FArena Arena2;
 	Arena2.A->EnterDowned();

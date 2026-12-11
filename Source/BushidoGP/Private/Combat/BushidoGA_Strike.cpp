@@ -41,7 +41,8 @@ UBushidoGA_Strike::UBushidoGA_Strike()
 		FGameplayTag(BushidoTags::Ability_Strike_Kick_Body), FGameplayTag(BushidoTags::Ability_Strike_Kick_Leg), FGameplayTag(BushidoTags::Ability_Strike_Knee),
 		FGameplayTag(BushidoTags::Ability_Strike_SoccerKick), FGameplayTag(BushidoTags::Ability_Strike_Stomp), FGameplayTag(BushidoTags::Ability_Defense_Upkick),
 		FGameplayTag(BushidoTags::Ability_Strike_Punch_Hook), FGameplayTag(BushidoTags::Ability_Strike_Punch_Uppercut),
-		FGameplayTag(BushidoTags::Ability_Strike_Elbow), FGameplayTag(BushidoTags::Ability_Strike_Kick_High) })
+		FGameplayTag(BushidoTags::Ability_Strike_Elbow), FGameplayTag(BushidoTags::Ability_Strike_Kick_High),
+		FGameplayTag(BushidoTags::Ability_Strike_GroundPunch) })
 	{
 		BlockAbilitiesWithTag.AddTag(Tag);
 	}
@@ -225,7 +226,8 @@ void UBushidoGA_Strike::OnStrikeInterrupted()
 	{ \
 		StrikeType = EBushidoStrikeType::Type; \
 		DefaultSpec = MakeSpec(__VA_ARGS__); \
-		DefaultSpec.bTargetMustBeDowned = (StrikeType == EBushidoStrikeType::SoccerKick || StrikeType == EBushidoStrikeType::Stomp); \
+		DefaultSpec.bTargetMustBeDowned = (StrikeType == EBushidoStrikeType::SoccerKick || StrikeType == EBushidoStrikeType::Stomp \
+			|| StrikeType == EBushidoStrikeType::GroundPunch); \
 		DefaultSpec.bOnlyWhileDowned = (StrikeType == EBushidoStrikeType::Upkick); \
 		DefaultSpec.Trajectory = BushidoDefaultTrajectory(StrikeType); \
 		SetAssetTags(FGameplayTagContainer(Tag)); \
@@ -245,5 +247,7 @@ BUSHIDO_STRIKE_CTOR(UBushidoGA_Hook,       Hook,       BushidoTags::Ability_Stri
 BUSHIDO_STRIKE_CTOR(UBushidoGA_Uppercut,   Uppercut,   BushidoTags::Ability_Strike_Punch_Uppercut, 12.f, 11.f, BushidoTags::Damage_Region_Head, TEXT("hand_r"), 50.f, 0.16f, 0.30f, 0.28f, 16.f, 50.f)
 BUSHIDO_STRIKE_CTOR(UBushidoGA_Elbow,      Elbow,      BushidoTags::Ability_Strike_Elbow,          10.f, 13.f, BushidoTags::Damage_Region_Head, TEXT("lowerarm_r"), 40.f, 0.20f, 0.34f, 0.25f, 16.f, 55.f)
 BUSHIDO_STRIKE_CTOR(UBushidoGA_HighKick,   HighKick,   BushidoTags::Ability_Strike_Kick_High,      20.f, 15.f, BushidoTags::Damage_Region_Head, TEXT("foot_l"), 100.f, 0.30f, 0.48f, 0.42f, 20.f, 60.f)
+// Soco de cima no caido (ADR 0010): mais barato e fraco que pisao/tiro de meta, mas rapido e repetivel.
+BUSHIDO_STRIKE_CTOR(UBushidoGA_GroundPunch, GroundPunch, BushidoTags::Ability_Strike_GroundPunch, 9.f, 8.f, BushidoTags::Damage_Region_Head, TEXT("hand_r"), 65.f, 0.18f, 0.34f, 0.30f, 18.f, -70.f)
 
 #undef BUSHIDO_STRIKE_CTOR

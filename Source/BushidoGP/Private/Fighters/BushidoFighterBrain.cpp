@@ -28,7 +28,9 @@ FBushidoBrainOutput FBushidoBrainRules::Decide(const FBushidoBrainInput& In, con
 		if (In.Distance <= 80.f && !In.bBusy && In.Stamina > 0.2f)
 		{
 			Out.bStrike = true;
-			Out.Strike = In.PickRoll < 0.5f ? EBushidoStrikeType::LegKick : EBushidoStrikeType::BodyKick;
+			// Botoes do jogador: chute baixo (pisao), chute no corpo (tiro de meta) ou soco (soco de cima; ADR 0010).
+			Out.Strike = In.PickRoll < 0.4f ? EBushidoStrikeType::LegKick
+				: In.PickRoll < 0.75f ? EBushidoStrikeType::BodyKick : EBushidoStrikeType::Jab;
 		}
 		Out.Intent = TEXT("finalizar no chao");
 		return Out;

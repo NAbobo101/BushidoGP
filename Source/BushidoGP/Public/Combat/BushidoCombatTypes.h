@@ -20,7 +20,8 @@ enum class EBushidoStrikeType : uint8
 	Hook,		// gancho de esquerda (jab + guarda alta)
 	Uppercut,	// uppercut de direita (direto + guarda alta)
 	Elbow,		// cotovelada (joelhada + guarda alta)
-	HighKick	// chute alto na cabeca (chute no corpo + guarda alta)
+	HighKick,	// chute alto na cabeca (chute no corpo + guarda alta)
+	GroundPunch	// soco de cima no caido (jab/direto com o oponente caido; ADR 0010)
 };
 
 /** Trajetoria do golpe: decide como o corpo de quem apanha reage (ADR 0008). */
@@ -47,7 +48,8 @@ inline EBushidoStrikeTrajectory BushidoDefaultTrajectory(EBushidoStrikeType Type
 	case EBushidoStrikeType::Uppercut:
 	case EBushidoStrikeType::Knee:
 	case EBushidoStrikeType::Upkick: return EBushidoStrikeTrajectory::Rising;
-	case EBushidoStrikeType::Stomp: return EBushidoStrikeTrajectory::Downward;
+	case EBushidoStrikeType::Stomp:
+	case EBushidoStrikeType::GroundPunch: return EBushidoStrikeTrajectory::Downward;
 	default: return EBushidoStrikeTrajectory::Straight;
 	}
 }

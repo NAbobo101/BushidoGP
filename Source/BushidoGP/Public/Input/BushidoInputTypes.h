@@ -29,7 +29,8 @@ private:
 struct BUSHIDOGP_API FBushidoInputRules
 {
 	/**
-	 * Botao contextual: com o oponente caido, chute baixo vira pisao e chute no corpo vira tiro de meta;
+	 * Botao contextual: com o oponente caido, chute baixo vira pisao, chute no corpo vira tiro de meta e soco vira
+	 * soco de cima no caido;
 	 * estando caido, qualquer chute vira pedalada. Assim o controle cobre os 8 golpes com 5 botoes.
 	 */
 	static EBushidoStrikeType ResolveContextualStrike(EBushidoStrikeType Requested, bool bSelfDowned, bool bOpponentDowned);
