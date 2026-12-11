@@ -107,7 +107,7 @@ def build():
              [expect(0.2, 1, "DOWNED", "B esta caido"),
               expect(3.0, 1, "HEALTH_BELOW", "o tiro de meta acertou o caido", value=20.0)],
              3.5, camera="CLOSE",
-             known_issue="BACKLOG A3: H2H_Kick03 e chute alto, passa por cima do corpo deitado")
+             known_issue="BACKLOG A3: front_kick (o chute mais baixo que temos) ainda passa ~21 cm acima do corpo deitado")
 
     # ---------------------------------------------------------------- levantar (ADR 0004)
     scenario("SC_Levantar_Costas", "Levantar de costas (inteiro)",
@@ -239,7 +239,7 @@ def build():
              [step(0.2, 0, "BUTTON", "KNEE")],
              [expect(1.5, 1, "HEALTH_BELOW", "a joelhada acertou", value=100.0)],
              2.0, camera="SIDE",
-             known_issue="BACKLOG A5: so ha joelhada de clinch (sobe o joelho, nao avanca)")
+             known_issue="")
 
 
 try:

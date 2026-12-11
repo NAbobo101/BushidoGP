@@ -163,6 +163,10 @@ struct FBushidoGetUpVariant
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fases", meta = (ClampMin = "0"))
 	float BaseTime = 0.f;
 
+	/** Montagem da subida (opcional): quando a base vem de outra animacao (ex.: ajoelhado) e a subida de outra. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fases")
+	TSoftObjectPtr<UAnimMontage> RiseMontage;
+
 	/** Trecho (s) da subida, esticado para durar a fase Rising da regra. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Fases", meta = (ClampMin = "0"))
 	float RiseStart = 0.f;

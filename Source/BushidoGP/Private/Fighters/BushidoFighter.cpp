@@ -674,14 +674,24 @@ void ABushidoFighter::ApplyGetUpVisual(EBushidoGetUpPhase Phase, EBushidoGetUpPh
 		break;
 	case EBushidoGetUpPhase::Rising:
 	{
-		const float From = FMath::Clamp(V->RiseStart, 0.f, Length);
-		const float To = FMath::Clamp(V->RiseEnd > V->RiseStart ? V->RiseEnd : Length, From, Length);
-		Anim->Montage_Play(Montage, FMath::Max((To - From) / FMath::Max(PhaseDuration, 0.05f), 0.05f), EMontagePlayReturnType::MontageLength, From);
+		UAnimMontage* Rise = V->RiseMontage.IsNull() ? Montage : V->RiseMontage.LoadSynchronous();
+		if (!Rise)
+		{
+			Rise = Montage;
+		}
+		const float RiseLength = Rise->GetPlayLength();
+		const float From = FMath::Clamp(V->RiseStart, 0.f, RiseLength);
+		const float To = FMath::Clamp(V->RiseEnd > V->RiseStart ? V->RiseEnd : RiseLength, From, RiseLength);
+		Anim->Montage_Play(Rise, FMath::Max((To - From) / FMath::Max(PhaseDuration, 0.05f), 0.05f), EMontagePlayReturnType::MontageLength, From);
 		break;
 	}
 	case EBushidoGetUpPhase::Unsteady:
 	case EBushidoGetUpPhase::None:
 		Anim->Montage_Stop(0.25f, Montage);
+		if (UAnimMontage* Rise = V->RiseMontage.Get())
+		{
+			Anim->Montage_Stop(0.25f, Rise);
+		}
 		break;
 	}
 }
