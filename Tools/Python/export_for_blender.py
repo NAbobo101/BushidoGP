@@ -10,10 +10,14 @@ MO = "/Game/Bushido/Animations/Retargeted/Motifect"
 ANIMS = [f"{MC}/front_kick_Anim", f"{MC}/roundhouse_kick_right_Anim", f"{MC}/side_kick_right_Anim",
          # bases do laboratorio de golpes (Tools/Blender/strike_lab.py)
          "/Game/UAF_H2HCombat/Animations/H2HCombo/LeftHand/AS_Jab-L", "/Game/UAF_H2HCombat/Animations/H2HCombo/RightHand/AS_Cross-R",
-         f"{MO}/muay_thai_body_kick_Anim", f"{MC}/knee_strike_Anim", f"{MO}/tkd_axe_kick_Anim"]
+         f"{MO}/muay_thai_body_kick_Anim", f"{MC}/knee_strike_Anim", f"{MO}/tkd_axe_kick_Anim",
+         f"{MC}/hook_left_Anim", f"{MC}/uppercut_right_Anim", f"{MC}/elbow_strike_right_Anim"]
 REPORT = unreal.Paths.project_saved_dir() + "BushidoExportBlender.json"
 report = {"exported": [], "errors": []}
 for path in ANIMS:
+    import os
+    if os.path.exists(f"{OUT}/{path.rsplit('/', 1)[1]}.fbx"):  # ja exportada: nao regrava (FBX no LFS mudaria a toa)
+        continue
     anim = unreal.load_asset(path)
     if not anim:
         report["errors"].append(f"nao achei {path}")

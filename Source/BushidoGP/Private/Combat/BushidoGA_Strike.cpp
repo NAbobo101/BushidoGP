@@ -39,7 +39,9 @@ UBushidoGA_Strike::UBushidoGA_Strike()
 	// Um golpe por vez (tags nativas, sem busca por nome durante o carregamento do modulo).
 	for (const FGameplayTag& Tag : { FGameplayTag(BushidoTags::Ability_Strike_Punch_Jab), FGameplayTag(BushidoTags::Ability_Strike_Punch_Cross),
 		FGameplayTag(BushidoTags::Ability_Strike_Kick_Body), FGameplayTag(BushidoTags::Ability_Strike_Kick_Leg), FGameplayTag(BushidoTags::Ability_Strike_Knee),
-		FGameplayTag(BushidoTags::Ability_Strike_SoccerKick), FGameplayTag(BushidoTags::Ability_Strike_Stomp), FGameplayTag(BushidoTags::Ability_Defense_Upkick) })
+		FGameplayTag(BushidoTags::Ability_Strike_SoccerKick), FGameplayTag(BushidoTags::Ability_Strike_Stomp), FGameplayTag(BushidoTags::Ability_Defense_Upkick),
+		FGameplayTag(BushidoTags::Ability_Strike_Punch_Hook), FGameplayTag(BushidoTags::Ability_Strike_Punch_Uppercut),
+		FGameplayTag(BushidoTags::Ability_Strike_Elbow), FGameplayTag(BushidoTags::Ability_Strike_Kick_High) })
 	{
 		BlockAbilitiesWithTag.AddTag(Tag);
 	}
@@ -238,5 +240,10 @@ BUSHIDO_STRIKE_CTOR(UBushidoGA_Knee,       Knee,       BushidoTags::Ability_Stri
 BUSHIDO_STRIKE_CTOR(UBushidoGA_SoccerKick, SoccerKick, BushidoTags::Ability_Strike_SoccerKick, 20.f, 18.f, BushidoTags::Damage_Region_Head, TEXT("foot_r"), 95.f, 0.25f, 0.45f, 0.40f, 22.f, -70.f)
 BUSHIDO_STRIKE_CTOR(UBushidoGA_Stomp,      Stomp,      BushidoTags::Ability_Strike_Stomp,      18.f, 14.f, BushidoTags::Damage_Region_Body, TEXT("foot_r"), 60.f, 0.30f, 0.50f, 0.40f, 24.f, -75.f)
 BUSHIDO_STRIKE_CTOR(UBushidoGA_Upkick,     Upkick,     BushidoTags::Ability_Defense_Upkick,    10.f, 8.f, BushidoTags::Damage_Region_Head, TEXT("foot_l"), 90.f, 0.15f, 0.32f, 0.30f, 20.f, -40.f)
+// Variacoes (ADR 0009). Gancho/uppercut/cotovelada: curtos, mais dano que o jab, menos alcance. Chute alto: o mais caro.
+BUSHIDO_STRIKE_CTOR(UBushidoGA_Hook,       Hook,       BushidoTags::Ability_Strike_Punch_Hook,     11.f, 10.f, BushidoTags::Damage_Region_Head, TEXT("hand_l"), 60.f, 0.16f, 0.30f, 0.28f, 16.f, 55.f)
+BUSHIDO_STRIKE_CTOR(UBushidoGA_Uppercut,   Uppercut,   BushidoTags::Ability_Strike_Punch_Uppercut, 12.f, 11.f, BushidoTags::Damage_Region_Head, TEXT("hand_r"), 50.f, 0.16f, 0.30f, 0.28f, 16.f, 50.f)
+BUSHIDO_STRIKE_CTOR(UBushidoGA_Elbow,      Elbow,      BushidoTags::Ability_Strike_Elbow,          10.f, 13.f, BushidoTags::Damage_Region_Head, TEXT("lowerarm_r"), 40.f, 0.20f, 0.34f, 0.25f, 16.f, 55.f)
+BUSHIDO_STRIKE_CTOR(UBushidoGA_HighKick,   HighKick,   BushidoTags::Ability_Strike_Kick_High,      20.f, 15.f, BushidoTags::Damage_Region_Head, TEXT("foot_l"), 100.f, 0.30f, 0.48f, 0.42f, 20.f, 60.f)
 
 #undef BUSHIDO_STRIKE_CTOR

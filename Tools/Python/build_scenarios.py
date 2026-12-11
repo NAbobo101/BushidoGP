@@ -243,6 +243,23 @@ def build():
              [expect(2.0, 1, "HEALTH_BELOW", "jab (5) + direto (9) acertaram", value=88.0)],
              2.5, camera="SIDE")
 
+    # Variacoes com a guarda alta segurada (ADR 0009), pelo caminho do controle.
+    scenario("SC_Variacoes_Curtas", "Gancho, uppercut e cotovelada (guarda alta + botao)",
+             "A segura a guarda alta e aperta jab (gancho), direto (uppercut) e joelhada (cotovelada) a curta distancia.",
+             fighter(DATA_A, -32), fighter(DATA_B, 32),
+             [step(0.1, 0, "GUARD_HIGH"), step(0.2, 0, "BUTTON", "JAB"), step(1.4, 0, "BUTTON", "CROSS"),
+              step(2.6, 0, "BUTTON", "KNEE"), step(3.8, 0, "GUARD_OFF")],
+             [expect(1.3, 1, "HEALTH_BELOW", "o gancho acertou (10)", value=95.0),
+              expect(4.0, 1, "HEALTH_BELOW", "gancho + uppercut + cotovelada acertaram (10 + 11 + 13)", value=75.0)],
+             4.5, camera="SIDE")
+
+    scenario("SC_Chute_Alto", "Chute alto (guarda alta + chute no corpo)",
+             "A segura a guarda alta e aperta o chute no corpo: sai o chute alto na cabeca.",
+             fighter(DATA_A, -45), fighter(DATA_B, 45),
+             [step(0.1, 0, "GUARD_HIGH"), step(0.2, 0, "BUTTON", "BODY_KICK"), step(1.8, 0, "GUARD_OFF")],
+             [expect(1.8, 1, "HEALTH_BELOW", "o chute alto acertou (15)", value=90.0)],
+             2.2, camera="SIDE")
+
     scenario("SC_Joelhada", "Joelhada a media distancia",
              "A da joelhada a 90 cm.",
              fighter(DATA_A, -45), fighter(DATA_B, 45),

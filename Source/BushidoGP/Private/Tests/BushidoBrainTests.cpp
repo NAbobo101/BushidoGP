@@ -20,6 +20,15 @@ bool FBushidoBrainRulesTest::RunTest(const FString&)
 	const FBushidoBrainOutput Attack = FBushidoBrainRules::Decide(In, S);
 	TestTrue(TEXT("No alcance com gas: ataca (jab pelo sorteio)"), Attack.bStrike && Attack.Strike == EBushidoStrikeType::Jab);
 
+	// Perto: parte do sorteio troca pela variacao (gancho no lugar do jab, cotovelada no lugar do chute baixo).
+	FBushidoBrainInput Close = In;
+	Close.Distance = S.PreferredRange - 10.f; Close.PickRoll = 0.02f; // frac(0,14) < VariantChance
+	TestTrue(TEXT("Perto: jab vira gancho"), FBushidoBrainRules::Decide(Close, S).Strike == EBushidoStrikeType::Hook);
+	Close.PickRoll = 0.71f; // 71% cai no chute baixo; frac(4,97) = 0,97 > VariantChance
+	TestTrue(TEXT("Perto, fora da chance: golpe normal"), FBushidoBrainRules::Decide(Close, S).Strike == EBushidoStrikeType::LegKick);
+	Close.PickRoll = 0.72f; // frac(5,04) = 0,04 < VariantChance: chute baixo vira cotovelada
+	TestTrue(TEXT("Perto: chute baixo vira cotovelada"), FBushidoBrainRules::Decide(Close, S).Strike == EBushidoStrikeType::Elbow);
+
 	In.StrikeRoll = 0.9f;
 	TestFalse(TEXT("Sorteio alto: nao ataca neste passo (taxa = agressividade)"), FBushidoBrainRules::Decide(In, S).bStrike);
 

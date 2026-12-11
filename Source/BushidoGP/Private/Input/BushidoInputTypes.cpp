@@ -33,7 +33,8 @@ bool FBushidoInputBuffer::Consume(double Now, double Window, EBushidoStrikeType&
 EBushidoStrikeType FBushidoInputRules::ResolveContextualStrike(EBushidoStrikeType Requested, bool bSelfDowned, bool bOpponentDowned)
 {
 	const bool bIsKick = Requested == EBushidoStrikeType::BodyKick || Requested == EBushidoStrikeType::LegKick
-		|| Requested == EBushidoStrikeType::SoccerKick || Requested == EBushidoStrikeType::Stomp || Requested == EBushidoStrikeType::Upkick;
+		|| Requested == EBushidoStrikeType::SoccerKick || Requested == EBushidoStrikeType::Stomp || Requested == EBushidoStrikeType::Upkick
+		|| Requested == EBushidoStrikeType::HighKick;
 
 	if (bSelfDowned)
 	{
@@ -45,12 +46,28 @@ EBushidoStrikeType FBushidoInputRules::ResolveContextualStrike(EBushidoStrikeTyp
 		{
 			return EBushidoStrikeType::Stomp;
 		}
-		if (Requested == EBushidoStrikeType::BodyKick)
+		if (Requested == EBushidoStrikeType::BodyKick || Requested == EBushidoStrikeType::HighKick)
 		{
 			return EBushidoStrikeType::SoccerKick;
 		}
 	}
 	return Requested;
+}
+
+EBushidoStrikeType FBushidoInputRules::ResolveVariant(EBushidoStrikeType Requested, bool bModifier)
+{
+	if (!bModifier)
+	{
+		return Requested;
+	}
+	switch (Requested)
+	{
+	case EBushidoStrikeType::Jab: return EBushidoStrikeType::Hook;
+	case EBushidoStrikeType::Cross: return EBushidoStrikeType::Uppercut;
+	case EBushidoStrikeType::Knee: return EBushidoStrikeType::Elbow;
+	case EBushidoStrikeType::BodyKick: return EBushidoStrikeType::HighKick;
+	default: return Requested;
+	}
 }
 
 float FBushidoInputRules::HitRumbleIntensity(float Damage, bool bBlocked)
@@ -114,7 +131,8 @@ FBushidoDefaultInput FBushidoDefaultInput::Build(UObject* Outer, float StickDead
 
 	// Golpes: maos em cima (X/Y), pernas em baixo (A/B), joelhada no gatilho.
 	// Tiro de meta, pisao e pedalada sao contextuais (FBushidoInputRules); F e V ficam como atalho no teclado.
-	// LT fica livre para o clinch/grappling da Fase 2.
+	// LT fica livre para o clinch/grappling da Fase 2. Com RB (guarda alta) segurado, X/Y/B/RT viram
+	// gancho/uppercut/chute alto/cotovelada (FBushidoInputRules::ResolveVariant; ADR 0009).
 	struct FKeyBind { EBushidoStrikeType Type; FKey Pad; FKey Keyboard; FKey Extra; };
 	const FKeyBind Binds[] = {
 		{ EBushidoStrikeType::Jab,        EKeys::Gamepad_FaceButton_Left,   EKeys::J, EKeys::LeftMouseButton },

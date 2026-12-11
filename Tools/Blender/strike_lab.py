@@ -5,7 +5,8 @@ Correcoes (por golpe, configuradas em LAB):
   2. guard: a mao que nao golpeia vai por IK para junto do queixo durante o golpe.
   3. hip:   gira o quadril por cima (graus, pico no impacto) com contra-rotacao do peito; as pernas sao
             resolvidas de novo por IK para manter os pes (o pe de apoio gira no lugar = pivo).
-  5. lift:  sobe (ou desce) a mao que golpeia no impacto por IK do braco: {"lift": ("r", 0.08)} = mao direita 8 cm acima.
+  5. lift:  sobe (ou desce) a mao/pe que golpeia no impacto por IK: {"lift": ("hand_r", 0.08)} = mao direita 8 cm acima;
+            ("foot_l", 0.15) = pe esquerdo 15 cm acima (coxa/canela).
   4. settle: depois do impacto a pose volta para a guarda inicial ate o fim da acao no jogo (sem "salto" no corte).
 Tempos (inicio, pico, fim da acao, em s da animacao) vem de Saved/StrikeAudit.json (Tools/Python/audit_strikes.py).
 
@@ -27,14 +28,18 @@ AUDIT = "F:/BushidoGP/Saved/StrikeAudit.json"
 # montagem -> base (fbx em Art/Anims), osso que golpeia, mao da guarda, giro de quadril (graus), deslize maximo (cm)
 LAB = {
     "AM_Jab_L":          {"base": "AS_Jab-L", "guard": "r", "hip": 40, "drift": 10},
-    "AM_Cross_R":        {"base": "AS_Cross-R", "guard": "l", "hip": -60, "drift": 8, "lift": ("r", 0.10)},
+    "AM_Cross_R":        {"base": "AS_Cross-R", "guard": "l", "hip": -60, "drift": 8, "lift": ("hand_r", 0.10)},
+    "AM_Hook_L":         {"base": "hook_left_Anim", "guard": "r", "hip": 0, "drift": 10},
+    "AM_Uppercut_R":     {"base": "uppercut_right_Anim", "guard": "l", "hip": 0, "drift": 10},
+    "AM_Elbow_R":        {"base": "elbow_strike_right_Anim", "guard": "l", "hip": 20, "drift": 10},
+    "AM_Kick_HeadRound": {"base": "kick_head_round", "guard": "r", "hip": 0, "drift": 10, "lift": ("foot_l", 0.12)},
     "AM_BodyKick":       {"base": "muay_thai_body_kick_Anim", "guard": "l", "hip": 70, "drift": 10, "kick": "r"},
     "AM_Knee_Mid":       {"base": "knee_strike_Anim", "guard": None, "hip": 0, "drift": 8},
     "AM_Stomp_Down":     {"base": "stomp_down", "guard": "l", "hip": 0, "drift": 10},
     "AM_SoccerKick_Low": {"base": "soccer_kick_low", "guard": None, "hip": 35, "drift": 10, "kick": "r"},
     "AM_Kick_LowThai":   {"base": "kick_low_thai", "guard": "r", "hip": 0, "drift": 10},
     "AM_Kick_Teep":      {"base": "kick_teep", "guard": "l", "hip": 0, "drift": 10},
-    "AM_Kick_Oblique":   {"base": "kick_oblique", "guard": "l", "hip": -30, "drift": 10},
+    "AM_Kick_Oblique":   {"base": "kick_oblique", "guard": "l", "hip": -40, "drift": 10},
 }
 GUARD_OFFSET = {"forward": 0.14, "down": 0.12, "side": 0.09}  # m em relacao a cabeca (mao junto ao queixo)
 
@@ -176,13 +181,16 @@ def refine(montage, cfg, timing):
         lift = cfg.get("lift")
         wl = hip_bump(f) * window(f) if lift else 0.0
         if lift and wl > 1e-4:
-            s, dz = lift
-            cur = W @ pb[f"hand_{s}"].head
-            elbow = W @ pb[f"lowerarm_{s}"].head
+            end, dz = lift
+            s = end[-1]
+            upper, lower = (f"upperarm_{s}", f"lowerarm_{s}") if end.startswith("hand") else (f"thigh_{s}", f"calf_{s}")
+            cur = W @ pb[end].head
+            joint = W @ pb[lower].head  # cotovelo/joelho: o polo fica do lado onde ele ja esta
+            mid = (W @ pb[upper].head + cur) * 0.5
             target = to_arm @ (cur + Vector((0.0, 0.0, dz * wl)))
-            pole = to_arm @ (elbow + Vector((0.0, 0.0, -0.2)))
-            ik_two_bone(pb[f"upperarm_{s}"], pb[f"lowerarm_{s}"], pb[f"hand_{s}"], target, pole)
-            keyed |= {f"upperarm_{s}", f"lowerarm_{s}"}
+            pole = to_arm @ (joint + (joint - mid) * 2.0)
+            ik_two_bone(pb[upper], pb[lower], pb[end], target, pole)
+            keyed |= {upper, lower}
         for n in keyed:
             if n == "pelvis":
                 pb[n].keyframe_insert("location", frame=f)

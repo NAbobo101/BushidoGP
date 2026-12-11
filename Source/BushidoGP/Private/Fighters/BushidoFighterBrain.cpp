@@ -4,6 +4,7 @@
 #include "Core/BushidoGameplayTags.h"
 #include "Fighters/BushidoFighter.h"
 #include "Fighters/BushidoVitalsAttributeSet.h"
+#include "Input/BushidoInputTypes.h"
 #include "TimerManager.h"
 
 FBushidoBrainOutput FBushidoBrainRules::Decide(const FBushidoBrainInput& In, const FBushidoBrainSettings& S)
@@ -78,6 +79,13 @@ FBushidoBrainOutput FBushidoBrainRules::Decide(const FBushidoBrainInput& In, con
 			: Pick < S.StrikeWeights.X + S.StrikeWeights.Y ? EBushidoStrikeType::Cross
 			: Pick < S.StrikeWeights.X + S.StrikeWeights.Y + S.StrikeWeights.Z ? EBushidoStrikeType::LegKick
 			: EBushidoStrikeType::BodyKick;
+		// Perto do oponente, as vezes troca pela variacao (mesmo caminho do jogador com a guarda alta segurada).
+		// Usa a parte fracionaria do mesmo sorteio para nao mudar a sequencia aleatoria (lutas reproduziveis).
+		const bool bClose = In.Distance < S.PreferredRange;
+		if (bClose && FMath::Frac(In.PickRoll * 7.f) < S.VariantChance)
+		{
+			Out.Strike = FBushidoInputRules::ResolveVariant(Out.Strike == EBushidoStrikeType::LegKick ? EBushidoStrikeType::Knee : Out.Strike, true);
+		}
 		Out.Intent = TEXT("atacar");
 	}
 	return Out;

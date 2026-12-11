@@ -32,6 +32,8 @@ namespace BushidoContentTest
 
 	/** Ate onde o jogador anda na direcao do oponente caido antes de chutar (cm, centro a centro). */
 	constexpr float GroundDistance = 55.f;
+	/** Distancia do clinch/curta (gancho, uppercut, cotovelada). */
+	constexpr float CloseDistance = 65.f;
 
 	/** Anda com A ate o oponente (como o jogador no analogico), no maximo 3 s. */
 	void Approach(const BushidoTest::FArena& Arena, float Distance)
@@ -149,7 +151,7 @@ bool FBushidoContentMetaHumanSpawnTest::RunTest(const FString&)
 
 namespace BushidoContentTest
 {
-	struct FCase { EBushidoStrikeType Type; EBushidoStrikeType Button; bool bTargetDowned; };
+	struct FCase { EBushidoStrikeType Type; EBushidoStrikeType Button; bool bTargetDowned; float Distance = FightDistance; };
 
 	/**
 	 * Cada golpe sozinho, com animacao e osso de verdade: o osso tem que chegar no oponente.
@@ -161,7 +163,7 @@ namespace BushidoContentTest
 		for (const FCase& Case : Cases)
 		{
 			const EBushidoStrikeType Type = Case.Type;
-			BushidoTest::FArena Arena(FightDistance, DataA, DataB, true);
+			BushidoTest::FArena Arena(Case.Distance, DataA, DataB, true);
 			Arena.Tick(0.3f);
 			if (Case.bTargetDowned)
 			{
@@ -237,12 +239,33 @@ bool FBushidoContentRealStandingTest::RunTest(const FString&)
 	const FCase Cases[] = {
 		{ EBushidoStrikeType::Jab, EBushidoStrikeType::Jab, false }, { EBushidoStrikeType::Cross, EBushidoStrikeType::Cross, false },
 		{ EBushidoStrikeType::BodyKick, EBushidoStrikeType::BodyKick, false }, { EBushidoStrikeType::LegKick, EBushidoStrikeType::LegKick, false },
-		{ EBushidoStrikeType::Knee, EBushidoStrikeType::Knee, false },
+		{ EBushidoStrikeType::Knee, EBushidoStrikeType::Knee, false }, { EBushidoStrikeType::HighKick, EBushidoStrikeType::HighKick, false },
 	};
 	// Os dois estilos de luta (cada DataAsset tem os seus chutes): A ataca B e depois B ataca A.
 	AddInfo(TEXT("--- estilo do lutador A ---"));
 	CheckStrikes(*this, DataA, DataB, Cases);
 	AddInfo(TEXT("--- estilo do oponente ---"));
+	CheckStrikes(*this, DataB, DataA, Cases);
+	return true;
+}
+
+// Golpes curtos (variacoes com a guarda alta; ADR 0009): gancho, uppercut e cotovelada a curta distancia.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBushidoContentRealCloseTest, "Bushido.Content.RealFight.CloseRange", BushidoTest::Flags)
+bool FBushidoContentRealCloseTest::RunTest(const FString&)
+{
+	using namespace BushidoContentTest;
+	UBushidoFighterData* DataA = nullptr;
+	UBushidoFighterData* DataB = nullptr;
+	if (!LoadPair(*this, DataA, DataB))
+	{
+		return false;
+	}
+	const FCase Cases[] = {
+		{ EBushidoStrikeType::Hook, EBushidoStrikeType::Hook, false, CloseDistance },
+		{ EBushidoStrikeType::Uppercut, EBushidoStrikeType::Uppercut, false, CloseDistance },
+		{ EBushidoStrikeType::Elbow, EBushidoStrikeType::Elbow, false, CloseDistance },
+	};
+	CheckStrikes(*this, DataA, DataB, Cases);
 	CheckStrikes(*this, DataB, DataA, Cases);
 	return true;
 }

@@ -24,6 +24,10 @@ namespace BushidoTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_SoccerKick, "Ability.Strike.SoccerKick", "Tiro de meta");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Stomp, "Ability.Strike.Stomp", "Pisao");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Defense_Upkick, "Ability.Defense.Upkick", "Pedalada de baixo");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Punch_Hook, "Ability.Strike.Punch.Hook", "Gancho de esquerda");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Punch_Uppercut, "Ability.Strike.Punch.Uppercut", "Uppercut de direita");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Elbow, "Ability.Strike.Elbow", "Cotovelada");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Strike_Kick_High, "Ability.Strike.Kick.High", "Chute alto na cabeca");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Damage_Region_Head, "Damage.Region.Head", "Dano na cabeca");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Damage_Region_Body, "Damage.Region.Body", "Dano no corpo");

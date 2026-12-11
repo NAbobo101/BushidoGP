@@ -33,6 +33,10 @@ struct FBushidoBrainSettings
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "IA")
 	FVector4f StrikeWeights = FVector4f(40.f, 25.f, 20.f, 15.f);
 
+	/** Chance de trocar o golpe pela variacao (gancho, uppercut, cotovelada, chute alto) quando esta perto. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "IA", meta = (ClampMin = "0", ClampMax = "1"))
+	float VariantChance = 0.3f;
+
 	/** Semente do sorteio (deterministico). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "IA")
 	int32 Seed = 7;

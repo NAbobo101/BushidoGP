@@ -15,7 +15,12 @@ enum class EBushidoStrikeType : uint8
 	Knee,
 	SoccerKick,	// tiro de meta: so contra oponente caido
 	Stomp,		// pisao: so contra oponente caido
-	Upkick		// pedalada: so quando o proprio lutador esta caido
+	Upkick,		// pedalada: so quando o proprio lutador esta caido
+	// Variacoes (guarda alta segurada + botao; ADR 0009). No fim do enum para nao mudar valores ja gravados.
+	Hook,		// gancho de esquerda (jab + guarda alta)
+	Uppercut,	// uppercut de direita (direto + guarda alta)
+	Elbow,		// cotovelada (joelhada + guarda alta)
+	HighKick	// chute alto na cabeca (chute no corpo + guarda alta)
 };
 
 /** Trajetoria do golpe: decide como o corpo de quem apanha reage (ADR 0008). */
@@ -35,7 +40,11 @@ inline EBushidoStrikeTrajectory BushidoDefaultTrajectory(EBushidoStrikeType Type
 	{
 	case EBushidoStrikeType::BodyKick:
 	case EBushidoStrikeType::LegKick:
-	case EBushidoStrikeType::SoccerKick: return EBushidoStrikeTrajectory::Circular;
+	case EBushidoStrikeType::SoccerKick:
+	case EBushidoStrikeType::Hook:
+	case EBushidoStrikeType::Elbow:
+	case EBushidoStrikeType::HighKick: return EBushidoStrikeTrajectory::Circular;
+	case EBushidoStrikeType::Uppercut:
 	case EBushidoStrikeType::Knee:
 	case EBushidoStrikeType::Upkick: return EBushidoStrikeTrajectory::Rising;
 	case EBushidoStrikeType::Stomp: return EBushidoStrikeTrajectory::Downward;

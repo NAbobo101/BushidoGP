@@ -28,6 +28,25 @@ bool FBushidoInputContextTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBushidoInputVariantTest, "Bushido.Input.Rules.Variant", BushidoTest::Flags)
+bool FBushidoInputVariantTest::RunTest(const FString&)
+{
+	using E = EBushidoStrikeType;
+	auto V = &FBushidoInputRules::ResolveVariant;
+	TestTrue(TEXT("Sem guarda alta: jab e jab"), V(E::Jab, false) == E::Jab);
+	TestTrue(TEXT("Guarda alta + jab = gancho"), V(E::Jab, true) == E::Hook);
+	TestTrue(TEXT("Guarda alta + direto = uppercut"), V(E::Cross, true) == E::Uppercut);
+	TestTrue(TEXT("Guarda alta + joelhada = cotovelada"), V(E::Knee, true) == E::Elbow);
+	TestTrue(TEXT("Guarda alta + chute no corpo = chute alto"), V(E::BodyKick, true) == E::HighKick);
+	TestTrue(TEXT("Guarda alta + chute baixo = chute baixo"), V(E::LegKick, true) == E::LegKick);
+	// Contexto depois da variacao: chute alto no caido vira tiro de meta; caido, vira pedalada.
+	auto R = &FBushidoInputRules::ResolveContextualStrike;
+	TestTrue(TEXT("Chute alto com oponente caido vira tiro de meta"), R(V(E::BodyKick, true), false, true) == E::SoccerKick);
+	TestTrue(TEXT("Chute alto estando caido vira pedalada"), R(V(E::BodyKick, true), true, false) == E::Upkick);
+	TestTrue(TEXT("Gancho com oponente caido continua gancho (nao acerta caido)"), R(V(E::Jab, true), false, true) == E::Hook);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBushidoInputBufferTest, "Bushido.Input.Rules.Buffer", BushidoTest::Flags)
 bool FBushidoInputBufferTest::RunTest(const FString&)
 {
@@ -111,7 +130,7 @@ bool FBushidoInputGamepadMappingTest::RunTest(const FString&)
 	TestTrue(TEXT("Guarda baixa no controle"), PadKeys.FindRef(Input.GuardLow).Num() > 0);
 	TestFalse(TEXT("LT fica livre para o grappling"), PadOwner.Contains(EKeys::Gamepad_LeftTrigger));
 
-	// Todo golpe tem que sair pelo controle: direto num botao ou pelo contexto.
+	// Todo golpe tem que sair pelo controle: direto num botao, pelo contexto ou com a guarda alta (variacao; ADR 0009).
 	const UEnum* StrikeEnum = StaticEnum<EBushidoStrikeType>();
 	for (int32 i = 0; i < StrikeEnum->NumEnums() - 1; ++i)
 	{
@@ -123,11 +142,15 @@ bool FBushidoInputGamepadMappingTest::RunTest(const FString&)
 			{
 				continue;
 			}
-			for (const bool bSelfDown : { false, true })
+			for (const bool bModifier : { false, true })
 			{
-				for (const bool bOppDown : { false, true })
+				for (const bool bSelfDown : { false, true })
 				{
-					bReachable |= FBushidoInputRules::ResolveContextualStrike(Pair.Key, bSelfDown, bOppDown) == Wanted;
+					for (const bool bOppDown : { false, true })
+					{
+						bReachable |= FBushidoInputRules::ResolveContextualStrike(
+							FBushidoInputRules::ResolveVariant(Pair.Key, bModifier), bSelfDown, bOppDown) == Wanted;
+					}
 				}
 			}
 		}

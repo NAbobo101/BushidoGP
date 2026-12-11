@@ -34,6 +34,12 @@ struct BUSHIDOGP_API FBushidoInputRules
 	 */
 	static EBushidoStrikeType ResolveContextualStrike(EBushidoStrikeType Requested, bool bSelfDowned, bool bOpponentDowned);
 
+	/**
+	 * Variacao com modificador (guarda alta segurada; ADR 0009): jab -> gancho, direto -> uppercut,
+	 * joelhada -> cotovelada, chute no corpo -> chute alto. Sem modificador (ou outro botao), devolve o pedido.
+	 */
+	static EBushidoStrikeType ResolveVariant(EBushidoStrikeType Requested, bool bModifier);
+
 	/** Intensidade (0..1) da vibracao de um acerto. Bloqueado vibra menos. */
 	static float HitRumbleIntensity(float Damage, bool bBlocked);
 };
