@@ -6,6 +6,7 @@
 #include "Combat/BushidoFallTypes.h"
 #include "Combat/BushidoGetUpTypes.h"
 #include "Combat/BushidoDazeTypes.h"
+#include "Combat/BushidoReactionTypes.h"
 #include "BushidoFighterData.generated.h"
 
 class UBushidoGameplayAbility;
@@ -103,9 +104,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")
 	FBushidoDazeSettings Chin;
 
-	/** Reacao ao golpe por fisica (a parte atingida estala e volta). */
+	/** Reacao ao golpe por regras (pose por cima da animacao; ADR 0008). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Reacoes")
-	FBushidoFlinchSettings Flinch;
+	FBushidoReactionSettings Reaction;
 
 	/** Regras do levantar: fases, tempos e modificadores (cabeca, perna, gas, cordas). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Queda")

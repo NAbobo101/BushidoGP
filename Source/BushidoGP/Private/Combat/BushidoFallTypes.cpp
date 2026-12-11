@@ -94,53 +94,6 @@ int32 FBushidoFallRules::ChooseGetUp(const TArray<FBushidoGetUpVariant>& Variant
 	return Fallback;
 }
 
-EBushidoFlinchPart FBushidoFallRules::FlinchPart(bool bBlocked, bool bHead, bool bLeg, float ImpactSideRight)
-{
-	if (bBlocked)
-	{
-		return EBushidoFlinchPart::Arms;
-	}
-	if (bLeg)
-	{
-		return ImpactSideRight >= 0.f ? EBushidoFlinchPart::LegRight : EBushidoFlinchPart::LegLeft;
-	}
-	return bHead ? EBushidoFlinchPart::Head : EBushidoFlinchPart::Torso;
-}
-
-const TCHAR* FBushidoFallRules::FlinchBone(EBushidoFlinchPart Part)
-{
-	switch (Part)
-	{
-	case EBushidoFlinchPart::Head: return TEXT("spine_05"); // peito alto + pescoco + cabeca: so a cabeca fica rigida demais (medido)
-	case EBushidoFlinchPart::Torso: return TEXT("spine_02");
-	case EBushidoFlinchPart::LegLeft: return TEXT("calf_l");
-	case EBushidoFlinchPart::LegRight: return TEXT("calf_r");
-	case EBushidoFlinchPart::Arms: return TEXT("clavicle_l");
-	}
-	return TEXT("spine_02");
-}
-
-float FBushidoFallRules::FlinchSpeed(float Damage, bool bBlocked, const FBushidoFlinchSettings& S)
-{
-	const float Speed = FMath::Min(FMath::Max(Damage, 0.f) * S.SpeedPerDamage, S.MaxSpeed);
-	return bBlocked ? Speed * S.BlockedFraction : Speed;
-}
-
-float FBushidoFallRules::FlinchDuration(float Damage, const FBushidoFlinchSettings& S)
-{
-	return S.Duration + FMath::Max(Damage, 0.f) * S.DurationPerDamage;
-}
-
-float FBushidoFallRules::FlinchWeight(float Elapsed, float Duration)
-{
-	if (Elapsed < 0.f || Duration <= 0.f || Elapsed >= Duration)
-	{
-		return 0.f;
-	}
-	const float Attack = FMath::Min(0.05f, Duration * 0.2f);
-	return Elapsed < Attack ? Elapsed / Attack : 1.f - FMath::SmoothStep(0.f, 1.f, (Elapsed - Attack) / (Duration - Attack));
-}
-
 float FBushidoFallRules::GetUpPlayRate(float BaseRate, float HeadDamageFraction)
 {
 	return FMath::Max(BaseRate, 0.1f) * FMath::Lerp(1.f, 0.6f, FMath::Clamp(HeadDamageFraction, 0.f, 1.f));

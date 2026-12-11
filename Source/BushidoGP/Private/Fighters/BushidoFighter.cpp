@@ -210,7 +210,6 @@ void ABushidoFighter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		World->GetTimerManager().ClearTimer(GetUpTimer);
 		World->GetTimerManager().ClearTimer(FallTimer);
 		World->GetTimerManager().ClearTimer(GetUpBlendTimer);
-		World->GetTimerManager().ClearTimer(FlinchTimer);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -324,6 +323,7 @@ void ABushidoFighter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	ApplyDazeSway();
+	TickKnockback();
 	TickRopes();
 
 #if !UE_BUILD_SHIPPING
@@ -807,103 +807,48 @@ float ABushidoFighter::GetHurtGap(const FVector& Point, float Radius) const
 	return FBushidoCombatRules::SphereCapsuleGap(Point, Radius, GetActorLocation(), Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
 }
 
-// ---------------------------------------------------------------- reacao ao golpe por fisica (so visual)
+// ---------------------------------------------------------------- reacao ao golpe por regras (ADR 0008)
 
-bool ABushidoFighter::StartFlinch(EBushidoFlinchPart Part, const FVector& Push, float Damage, bool bBlocked)
+void ABushidoFighter::StartHitReaction(const FBushidoReaction& Reaction, const FVector& Push)
 {
-	USkeletalMeshComponent* MeshComp = GetMesh();
-	if (!MeshComp || !MeshComp->GetPhysicsAsset() || !PhysicalAnimation || bRagdoll || !GetWorld())
-	{
-		return false;
-	}
-	EndFlinch();
-	const FBushidoFlinchSettings& S = GetDataOrDefault()->Flinch;
-	FlinchBone = FBushidoFallRules::FlinchBone(Part);
-	FlinchBone2 = Part == EBushidoFlinchPart::Arms ? FName(TEXT("clavicle_r")) : NAME_None;
-	FlinchElapsed = 0.f;
-	FlinchDuration = FBushidoFallRules::FlinchDuration(Damage, S);
-
-	FlinchCollisionProfile = MeshComp->GetCollisionProfileName();
-	MeshComp->SetCollisionProfileName(TEXT("Ragdoll"));
-	PhysicalAnimation->SetSkeletalMeshComponent(MeshComp);
-	FPhysicalAnimationData Muscle;
-	Muscle.bIsLocalSimulation = true;
-	Muscle.OrientationStrength = S.MuscleStrength;
-	Muscle.AngularVelocityStrength = S.MuscleStrength * 0.1f;
-	Muscle.PositionStrength = 0.f;
-	Muscle.VelocityStrength = 0.f;
-	const FVector Velocity = Push * FBushidoFallRules::FlinchSpeed(Damage, bBlocked, S);
-	for (const FName& Bone : { FlinchBone, FlinchBone2 })
-	{
-		if (Bone.IsNone())
-		{
-			continue;
-		}
-		PhysicalAnimation->ApplyPhysicalAnimationSettingsBelow(Bone, Muscle, true);
-		MeshComp->SetAllBodiesBelowSimulatePhysics(Bone, true, true);
-		MeshComp->SetAllBodiesBelowPhysicsBlendWeight(Bone, 0.f, false, true);
-	}
-	// O empurrao vai no primeiro passo: no mesmo quadro o corpo ainda e cinematico e ignora o impulso.
-	FlinchVelocity = Velocity;
-	bFlinchImpulsePending = true;
-	GetWorld()->GetTimerManager().SetTimer(FlinchTimer, this, &ABushidoFighter::TickFlinch, FallStep, true);
-	return true;
+	ActiveReaction = Reaction;
+	ReactionStart = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	// Passo para tras: deslocamento de KnockbackCm em KnockbackTime, desacelerando (TickKnockback).
+	KnockbackDir = IsDowned() ? FVector::ZeroVector : Push.GetSafeNormal2D();
+	KnockbackMoved = 0.f;
 }
 
-void ABushidoFighter::TickFlinch()
+void ABushidoFighter::TickKnockback()
 {
-	USkeletalMeshComponent* MeshComp = GetMesh();
-	if (bFlinchImpulsePending && MeshComp)
+	if (KnockbackDir.IsNearlyZero() || ActiveReaction.KnockbackCm <= 0.f || !GetWorld())
 	{
-		bFlinchImpulsePending = false;
-		for (const FName& Bone : { FlinchBone, FlinchBone2 })
-		{
-			if (!Bone.IsNone())
-			{
-				MeshComp->AddImpulseToAllBodiesBelow(FlinchVelocity, Bone, true, true);
-			}
-		}
-	}
-	FlinchElapsed += FallStep;
-	const float Weight = FBushidoFallRules::FlinchWeight(FlinchElapsed, FlinchDuration);
-	if (!MeshComp || bRagdoll || Weight <= 0.f)
-	{
-		EndFlinch();
 		return;
 	}
-	for (const FName& Bone : { FlinchBone, FlinchBone2 })
+	const float T = FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - ReactionStart) / KnockbackTime, 0.f, 1.f);
+	const float Target = ActiveReaction.KnockbackCm * (1.f - FMath::Square(1.f - T)); // desacelera
+	const float Step = Target - KnockbackMoved;
+	if (Step > 0.f)
 	{
-		if (!Bone.IsNone())
-		{
-			MeshComp->SetAllBodiesBelowPhysicsBlendWeight(Bone, Weight, false, true);
-		}
+		AddActorWorldOffset(KnockbackDir * Step, true);
+		KnockbackMoved = Target;
+	}
+	if (T >= 1.f)
+	{
+		KnockbackDir = FVector::ZeroVector;
 	}
 }
 
-void ABushidoFighter::EndFlinch()
+bool ABushidoFighter::IsReacting() const
 {
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(FlinchTimer);
-	}
-	USkeletalMeshComponent* MeshComp = GetMesh();
-	if (MeshComp && !bRagdoll)
-	{
-		for (const FName& Bone : { FlinchBone, FlinchBone2 })
-		{
-			if (!Bone.IsNone())
-			{
-				MeshComp->SetAllBodiesBelowSimulatePhysics(Bone, false, true);
-				MeshComp->SetAllBodiesBelowPhysicsBlendWeight(Bone, 0.f, false, true);
-			}
-		}
-		if (!FlinchBone.IsNone() && !FlinchCollisionProfile.IsNone())
-		{
-			MeshComp->SetCollisionProfileName(FlinchCollisionProfile);
-		}
-	}
-	FlinchBone = NAME_None;
-	FlinchBone2 = NAME_None;
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	return Now - ReactionStart < ActiveReaction.Duration;
+}
+
+FBushidoReaction ABushidoFighter::GetReactionPose() const
+{
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const float W = FBushidoReactionRules::Envelope(static_cast<float>(Now - ReactionStart), ActiveReaction.Duration);
+	return W > 0.f && !bRagdoll ? ActiveReaction.Scaled(W) : FBushidoReaction();
 }
 
 // ---------------------------------------------------------------- queda por fisica (so visual)
@@ -915,7 +860,6 @@ bool ABushidoFighter::StartPhysicsFall()
 	{
 		return false;
 	}
-	EndFlinch();
 	StopAnimMontage();
 	MeshCollisionProfile = MeshComp->GetCollisionProfileName();
 	MeshComp->SetCollisionProfileName(TEXT("Ragdoll"));
@@ -1063,20 +1007,18 @@ FBushidoHitOutcome ABushidoFighter::ReceiveHit(ABushidoFighter* Attacker, const 
 	UE_LOG(LogBushido, Log, TEXT("%s recebeu golpe de %s: dano %.1f%s (consciencia %.0f)"), *GetName(), *GetNameSafe(Attacker),
 		Outcome.Damage, Outcome.bBlocked ? TEXT(" [BLOQUEADO]") : TEXT(""), Vitals->GetHealth());
 
-	// Reacao: fisica na parte atingida (reserva: montagem).
+	// Reacao por regras: trajetoria x regiao x lado do impacto (ADR 0008). Reserva: montagem, se a regra nao der pose.
 	if (!IsDowned() && !IsKnockedOut() && Attacker)
 	{
-		const float Side = FVector::DotProduct(Attacker->GetStrikePoint(Spec) - GetActorLocation(), GetActorRightVector());
-		const EBushidoFlinchPart Part = FBushidoFallRules::FlinchPart(Outcome.bBlocked, Spec.Region.MatchesTagExact(BushidoTags::Damage_Region_Head),
-			Spec.Region.MatchesTagExact(BushidoTags::Damage_Region_Leg), Side);
-		const FVector Push = (GetActorLocation() - Attacker->GetActorLocation()).GetSafeNormal2D();
-		const float Raw = Spec.Damage;
-		if (!(GetDataOrDefault()->Flinch.bPhysicsFlinch && StartFlinch(Part, Push, Raw, Outcome.bBlocked)) && !Outcome.bBlocked)
-		{
-			PlayReaction(GetDataOrDefault()->HitReactMontage);
-		}
+		const float SideOffset = FVector::DotProduct(Attacker->GetStrikePoint(Spec) - GetActorLocation(), GetActorRightVector());
+		const int32 ImpactSide = SideOffset > 8.f ? 1 : (SideOffset < -8.f ? -1 : 0);
+		const FBushidoReaction Reaction = FBushidoReactionRules::Choose(Spec.Region, Spec.Trajectory, ImpactSide, Outcome.bBlocked,
+			Spec.Damage, Vitals ? Vitals->GetDaze() : 0.f, GetDataOrDefault()->Reaction);
+		StartHitReaction(Reaction, (GetActorLocation() - Attacker->GetActorLocation()));
+		UE_LOG(LogBushido, Verbose, TEXT("%s: reacao %s (lado %d)"), *GetName(), Reaction.Name, ImpactSide);
 	}
 
+	// Juizes/arbitro (ADR 0006) contam o golpe.
 	OnHitReceived.Broadcast(this, Attacker, Outcome.Damage, Spec.Region.MatchesTagExact(BushidoTags::Damage_Region_Head),
 		Spec.Region.MatchesTagExact(BushidoTags::Damage_Region_Leg));
 

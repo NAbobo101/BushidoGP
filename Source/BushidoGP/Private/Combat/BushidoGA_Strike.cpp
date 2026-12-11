@@ -225,6 +225,7 @@ void UBushidoGA_Strike::OnStrikeInterrupted()
 		DefaultSpec = MakeSpec(__VA_ARGS__); \
 		DefaultSpec.bTargetMustBeDowned = (StrikeType == EBushidoStrikeType::SoccerKick || StrikeType == EBushidoStrikeType::Stomp); \
 		DefaultSpec.bOnlyWhileDowned = (StrikeType == EBushidoStrikeType::Upkick); \
+		DefaultSpec.Trajectory = BushidoDefaultTrajectory(StrikeType); \
 		SetAssetTags(FGameplayTagContainer(Tag)); \
 	}
 

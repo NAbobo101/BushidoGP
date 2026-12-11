@@ -8,6 +8,7 @@
 #include "Input/BushidoInputTypes.h"
 #include "Combat/BushidoFallTypes.h"
 #include "Combat/BushidoGetUpTypes.h"
+#include "Combat/BushidoReactionTypes.h"
 #include "BushidoFighter.generated.h"
 
 class UAbilitySystemComponent;
@@ -123,8 +124,11 @@ public:
 	/** Deterministico: a orientacao vem do plano de queda (frente = de brucos), nao da fisica. */
 	EBushidoBodyOrientation GetDownedOrientation() const;
 	bool IsRagdolling() const { return bRagdoll; }
-	/** Reacao fisica em andamento (parte atingida simulando). */
-	bool IsFlinching() const { return !FlinchBone.IsNone(); }
+	/** Reacao ao golpe (pose por regras, ADR 0008): inicia uma reacao e recua Push * KnockbackCm. */
+	void StartHitReaction(const FBushidoReaction& Reaction, const FVector& Push);
+	/** Pose de reacao de agora (ja ponderada pelo envelope). Lida pelo AnimInstance. */
+	FBushidoReaction GetReactionPose() const;
+	bool IsReacting() const;
 
 	/** Recebe um golpe que ja acertou: aplica guarda, dano, perda de stamina e reacao. */
 	FBushidoHitOutcome ReceiveHit(ABushidoFighter* Attacker, const FBushidoStrikeSpec& Spec);
@@ -290,17 +294,13 @@ private:
 	double LastHeadHitTime = -1000.0;
 	void ApplyDazeSway();
 	void TickRopes();
-	bool StartFlinch(EBushidoFlinchPart Part, const FVector& Push, float Damage, bool bBlocked);
-	void TickFlinch();
-	void EndFlinch();
-	FName FlinchBone;
-	FName FlinchBone2;
-	float FlinchElapsed = 0.f;
-	float FlinchDuration = 0.f;
-	FTimerHandle FlinchTimer;
-	FName FlinchCollisionProfile;
-	FVector FlinchVelocity = FVector::ZeroVector;
-	bool bFlinchImpulsePending = false;
+	FBushidoReaction ActiveReaction;
+	double ReactionStart = -1000.0;
+	/** Passo para tras: deslocamento controlado (nao velocidade: sem chao/frenagem ele escorregaria). */
+	FVector KnockbackDir = FVector::ZeroVector;
+	float KnockbackMoved = 0.f;
+	void TickKnockback();
+	static constexpr float KnockbackTime = 0.18f;
 	double GetUpStartAt = 0.0;
 	static constexpr float FallStep = 1.f / 30.f;
 

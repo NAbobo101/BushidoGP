@@ -5,6 +5,7 @@
 #include "Animation/AnimInstanceProxy.h"
 #include "AnimNodes/AnimNode_BlendSpacePlayer.h"
 #include "AnimNodes/AnimNode_Slot.h"
+#include "Combat/BushidoReactionTypes.h"
 #include "BushidoFighterAnimInstance.generated.h"
 
 class UBlendSpace;
@@ -20,8 +21,19 @@ protected:
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override;
 	virtual FAnimNode_Base* GetCustomRootNode() override { return &Slot; }
 	virtual void GetCustomNodes(TArray<FAnimNode_Base*>& OutNodes) override { OutNodes.Add(&Slot); OutNodes.Add(&Locomotion); }
+	/** Avalia o grafo e aplica a pose de reacao ao golpe por cima (ADR 0008). */
+	virtual bool Evaluate(FPoseContext& Output) override;
+
+public:
+	/**
+	 * Aplica uma pose de reacao (graus) a uma pose local, em espaco do componente do Manny
+	 * (frente +Y, esquerda +X, cima +Z). Estatico para testes.
+	 */
+	static void ApplyReaction(FCompactPose& Pose, const FBushidoReaction& Reaction);
 
 private:
+	static void RotateBoneCS(FCompactPose& Pose, FName Bone, const FQuat& Delta);
+	FBushidoReaction Reaction;
 	FAnimNode_Slot Slot;
 	FAnimNode_BlendSpacePlayer_Standalone Locomotion;
 	UBlendSpace* CurrentBlendSpace = nullptr;

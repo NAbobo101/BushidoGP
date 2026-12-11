@@ -204,7 +204,7 @@ def build():
               step(4.0, 1, "GUARD_HIGH"), step(4.2, 0, "BUTTON", "JAB"), step(5.0, 1, "GUARD_OFF")],
              [expect(1.2, 1, "HEALTH_BELOW", "direto acertou", value=100.0),
               expect(5.3, 1, "NOT_DOWNED", "continua em pe depois das reacoes")],
-             5.5, camera="SIDE")
+             5.5, camera="CLOSE")
 
     # ---------------------------------------------------------------- cordas
     scenario("SC_Cordas_Cede", "Cordas cedem e devolvem",

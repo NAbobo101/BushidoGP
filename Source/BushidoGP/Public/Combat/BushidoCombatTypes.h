@@ -18,6 +18,31 @@ enum class EBushidoStrikeType : uint8
 	Upkick		// pedalada: so quando o proprio lutador esta caido
 };
 
+/** Trajetoria do golpe: decide como o corpo de quem apanha reage (ADR 0008). */
+UENUM(BlueprintType)
+enum class EBushidoStrikeTrajectory : uint8
+{
+	Straight,	// reto: jab, direto, teep, obliquo
+	Circular,	// circular: cruzado/gancho, chute circular (baixo, costelas, cabeca)
+	Rising,		// ascendente: uppercut, joelhada
+	Downward	// descendente: pisao, socos de cima no caido
+};
+
+/** Trajetoria padrao de cada golpe (o estilo pode sobrescrever no frame data). */
+inline EBushidoStrikeTrajectory BushidoDefaultTrajectory(EBushidoStrikeType Type)
+{
+	switch (Type)
+	{
+	case EBushidoStrikeType::BodyKick:
+	case EBushidoStrikeType::LegKick:
+	case EBushidoStrikeType::SoccerKick: return EBushidoStrikeTrajectory::Circular;
+	case EBushidoStrikeType::Knee:
+	case EBushidoStrikeType::Upkick: return EBushidoStrikeTrajectory::Rising;
+	case EBushidoStrikeType::Stomp: return EBushidoStrikeTrajectory::Downward;
+	default: return EBushidoStrikeTrajectory::Straight;
+	}
+}
+
 /** Frame data e regras de um golpe. Tempos em segundos desde a ativacao. */
 USTRUCT(BlueprintType)
 struct FBushidoStrikeSpec
@@ -66,6 +91,10 @@ struct FBushidoStrikeSpec
 	/** Velocidade da animacao. O frame data acima e em tempo de jogo, independente disto. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animacao", meta = (ClampMin = "0.1"))
 	float MontagePlayRate = 1.f;
+
+	/** Trajetoria (reto, circular, ascendente, descendente): define a reacao de quem apanha. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Golpe")
+	EBushidoStrikeTrajectory Trajectory = EBushidoStrikeTrajectory::Straight;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Regras")
 	bool bTargetMustBeDowned = false;
